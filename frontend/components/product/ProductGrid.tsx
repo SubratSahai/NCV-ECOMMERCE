@@ -51,16 +51,29 @@ function ProductListRow({ product }: { product: ProductListItem }) {
           </h3>
         </Link>
         {product.wattage && <p className="text-xs text-gray-500">{product.wattage}W</p>}
-        <p className="text-nvc-blue font-semibold text-sm">Price on Request</p>
+        {product.price != null ? (
+          <div className="flex items-baseline gap-2">
+            <span className="text-nvc-navy font-bold text-base">
+              ₹{Number(product.price).toLocaleString('en-IN')}
+            </span>
+            {product.mrp != null && product.mrp > product.price && (
+              <span className="text-xs text-gray-400 line-through">
+                ₹{Number(product.mrp).toLocaleString('en-IN')}
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className="text-nvc-blue font-semibold text-sm">Price on Request</p>
+        )}
         <div className="flex items-center gap-3 mt-auto">
           <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full', stockBadge.color)}>
             {stockBadge.label}
           </span>
           <Link
-            href={`/p/${product.slug}?enquiry=quote`}
+            href={`/p/${product.slug}`}
             className="text-xs bg-nvc-blue text-white px-3 py-1.5 rounded-md hover:bg-blue-700 transition-colors"
           >
-            Get a Quote
+            {product.price != null ? 'View & Order' : 'Get a Quote'}
           </Link>
         </div>
       </div>

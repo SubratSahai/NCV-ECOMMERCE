@@ -190,13 +190,9 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Level 3 — Nav pills (hidden on mobile, hidden in compact mode) */}
+      {/* Level 3 — Nav pills (fixed height, never collapses on scroll) */}
       <nav
-        className={cn(
-          'hidden md:flex border-t border-gray-100 overflow-x-auto scrollbar-none transition-all duration-300',
-          compact ? 'max-h-0 border-none' : 'max-h-12'
-        )}
-        style={{ backgroundColor: '#fff' }}
+        className="hidden md:flex border-t border-gray-100 overflow-x-auto scrollbar-none bg-white"
       >
         <div className="mx-auto max-w-screen-xl px-4 flex items-center gap-1 h-11">
           {NAV_ITEMS.map((item) => (

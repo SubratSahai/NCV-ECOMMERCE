@@ -34,7 +34,16 @@ export function CartItem({ item }: { item: CartItemType }) {
         {item.variant_name && (
           <p className="text-xs text-gray-400 mt-0.5">{item.variant_name}</p>
         )}
-        <p className="text-sm font-semibold text-nvc-blue mt-1">Price on Request</p>
+        {item.price != null ? (
+          <p className="text-sm font-semibold text-nvc-navy mt-1">
+            ₹{(Number(item.price) * item.quantity).toLocaleString('en-IN')}{' '}
+            <span className="text-xs font-normal text-gray-400">
+              (₹{Number(item.price).toLocaleString('en-IN')} each)
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm font-semibold text-nvc-blue mt-1">Price on Request</p>
+        )}
         <div className="flex items-center gap-2 mt-2">
           <div className="flex items-center border rounded-md">
             <button

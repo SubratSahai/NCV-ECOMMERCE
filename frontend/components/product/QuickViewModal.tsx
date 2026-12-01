@@ -68,7 +68,20 @@ export default function QuickViewModal({ product, onClose }: QuickViewModalProps
               </span>
             </div>
 
-            <p className="text-xl font-bold text-nvc-blue">Price on Request</p>
+            {product.price != null ? (
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl font-bold text-nvc-navy">
+                  ₹{Number(product.price).toLocaleString('en-IN')}
+                </span>
+                {product.mrp != null && product.mrp > product.price && (
+                  <span className="text-sm text-gray-400 line-through">
+                    ₹{Number(product.mrp).toLocaleString('en-IN')}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="text-xl font-bold text-nvc-blue">Price on Request</p>
+            )}
 
             {isLoading ? (
               <div className="space-y-2">

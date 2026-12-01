@@ -80,7 +80,8 @@ export function findProducts(filters: ProductFilters): { data: Product[]; total:
 
   const data = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug,
-           c.name as category_name, c.slug as category_slug
+           c.name as category_name, c.slug as category_slug,
+           (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as primary_image
     ${baseQuery}
     ORDER BY ${sortCol} ${sortDir}
     LIMIT ? OFFSET ?
@@ -116,7 +117,8 @@ export function findProductById(id: string): Product | undefined {
 export function searchProducts(query: string, limit = 20): Product[] {
   const db = getDb();
   return db.prepare(`
-    SELECT p.*, b.name as brand_name, b.slug as brand_slug
+    SELECT p.*, b.name as brand_name, b.slug as brand_slug,
+           (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as primary_image
     FROM products_fts fts
     JOIN products p ON p.rowid = fts.rowid
     JOIN brands b ON b.id = p.brand_id
@@ -129,7 +131,8 @@ export function searchProducts(query: string, limit = 20): Product[] {
 export function findRelatedProducts(productId: string, categoryId: string, limit = 8): Product[] {
   const db = getDb();
   return db.prepare(`
-    SELECT p.*, b.name as brand_name
+    SELECT p.*, b.name as brand_name,
+           (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as primary_image
     FROM products p
     JOIN brands b ON b.id = p.brand_id
     WHERE p.category_id = ? AND p.id != ? AND p.is_active = 1
@@ -146,7 +149,22 @@ export function findProductSpecs(productId: string) {
   return getDb().prepare('SELECT * FROM product_specifications WHERE product_id = ? ORDER BY sort_order').all(productId);
 }
 
-export function createProduct(data: Partial<Product>): Product {
+function upsertPrimaryImage(productId: string, imageUrl: string, altText?: string): void {
+  const db = getDb();
+  const existing = db.prepare('SELECT id FROM product_images WHERE product_id = ? ORDER BY sort_order LIMIT 1').get(productId) as { id: string } | undefined;
+  if (existing) {
+    db.prepare('UPDATE product_images SET url = ?, alt = COALESCE(?, alt) WHERE id = ?').run(imageUrl, altText ?? null, existing.id);
+  } else {
+    db.prepare('INSERT INTO product_images (id, product_id, url, alt, is_primary, sort_order) VALUES (?, ?, ?, ?, 1, 0)').run(
+      generateId(),
+      productId,
+      imageUrl,
+      altText ?? null
+    );
+  }
+}
+
+export function createProduct(data: Partial<Product> & { image_url?: string }): Product {
   const db = getDb();
   const id = generateId();
   const now = new Date().toISOString();
@@ -159,27 +177,42 @@ export function createProduct(data: Partial<Product>): Product {
   `).run(
     id, data.brand_id, data.category_id, data.name, data.slug, data.sku ?? null,
     data.description ?? null, data.short_description ?? null,
-    data.price ?? null, data.mrp ?? null, data.placeholder_price ?? 1,
+    data.price ?? null, data.mrp ?? null, data.placeholder_price ?? (data.price != null ? 0 : 1),
     data.wattage ?? null, data.voltage ?? null, data.ip_rating ?? null,
     data.colour_temp ?? null, data.lumens ?? null, data.beam_angle ?? null,
     data.application ?? null, data.material ?? null, data.certifications ?? null,
     data.warranty_months ?? null, data.is_active ?? 1, data.is_featured ?? 0,
     data.meta_title ?? null, data.meta_description ?? null, now, now
   );
+  if (data.image_url) {
+    upsertPrimaryImage(id, data.image_url, data.name);
+  }
   return findProductById(id) as Product;
 }
 
-export function updateProduct(id: string, data: Partial<Product>): Product | undefined {
+const ALLOWED_UPDATE_FIELDS = new Set([
+  'brand_id', 'category_id', 'name', 'slug', 'sku', 'description', 'short_description',
+  'price', 'mrp', 'placeholder_price', 'wattage', 'voltage', 'ip_rating', 'colour_temp',
+  'lumens', 'beam_angle', 'application', 'material', 'certifications', 'warranty_months',
+  'is_active', 'is_featured', 'meta_title', 'meta_description',
+]);
+
+export function updateProduct(id: string, data: Partial<Product> & { image_url?: string }): Product | undefined {
   const db = getDb();
   const now = new Date().toISOString();
-  const fields = Object.entries(data)
-    .filter(([k]) => k !== 'id')
-    .map(([k]) => `${k} = ?`)
-    .join(', ');
-  const values = Object.entries(data)
-    .filter(([k]) => k !== 'id')
-    .map(([, v]) => v);
-  db.prepare(`UPDATE products SET ${fields}, updated_at = ? WHERE id = ?`).run(...values, now, id);
+  const entries = Object.entries(data).filter(([k]) => ALLOWED_UPDATE_FIELDS.has(k));
+  if (entries.length > 0) {
+    const fields = entries.map(([k]) => `${k} = ?`).join(', ');
+    const values = entries.map(([, v]) => v);
+    db.prepare(`UPDATE products SET ${fields}, updated_at = ? WHERE id = ?`).run(...values, now, id);
+  }
+  if (data.image_url !== undefined) {
+    if (data.image_url) {
+      upsertPrimaryImage(id, data.image_url, data.name);
+    } else {
+      db.prepare('DELETE FROM product_images WHERE product_id = ?').run(id);
+    }
+  }
   return findProductById(id);
 }
 

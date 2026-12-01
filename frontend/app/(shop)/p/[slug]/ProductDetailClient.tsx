@@ -163,6 +163,8 @@ export default function ProductDetailClient({ slug }: ProductDetailClientProps) 
       variant_id: selectedVariant?.id ?? null,
       variant_name: selectedVariant ? `${selectedVariant.name}: ${selectedVariant.value}` : null,
       quantity,
+      price: product.price ?? null,
+      mrp: product.mrp ?? null,
       image_url: galleryImages[0]?.url ?? null,
       stock_status: product.stock_status,
     })
@@ -280,9 +282,30 @@ export default function ProductDetailClient({ slug }: ProductDetailClientProps) 
             </p>
 
             <div className="py-2 border-y border-gray-100">
-              <p className="text-2xl font-bold text-nvc-blue">Price on Request</p>
-              <p className="text-xs text-gray-500 mt-0.5">
-                GST invoice available &middot; Bulk B2B pricing on quote
+              {product.price != null ? (
+                <div className="flex items-baseline gap-3 flex-wrap">
+                  <span className="text-2xl font-bold text-nvc-navy">
+                    ₹{Number(product.price).toLocaleString('en-IN')}
+                  </span>
+                  {product.mrp != null && product.mrp > product.price && (
+                    <>
+                      <span className="text-sm text-gray-400 line-through">
+                        MRP ₹{Number(product.mrp).toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-xs font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
+                        Save {Math.round(((product.mrp - product.price) / product.mrp) * 100)}%
+                      </span>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <p className="text-2xl font-bold text-nvc-blue">Price on Request</p>
+              )}
+              <p className="text-xs text-gray-500 mt-1">
+                DLP inclusive of GST &middot; Free delivery above ₹50,000 &middot;{' '}
+                {product.warranty_months
+                  ? `${product.warranty_months / 12} Year${product.warranty_months > 12 ? 's' : ''} Warranty`
+                  : 'Piece-to-piece replacement'}
               </p>
             </div>
 

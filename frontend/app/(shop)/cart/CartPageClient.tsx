@@ -69,24 +69,38 @@ export function CartPageClient() {
                 Order Summary
               </h2>
 
-              <div className="space-y-3 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Items ({totalItems()})</span>
-                  <span className="font-medium">Price on Request</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Shipping</span>
-                  <span className="font-medium text-green-600">Calculated at checkout</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">GST</span>
-                  <span className="font-medium">As applicable</span>
-                </div>
-                <div className="border-t pt-3 flex justify-between font-bold text-nvc-navy">
-                  <span>Total</span>
-                  <span>Price on Request</span>
-                </div>
-              </div>
+              {(() => {
+                const pricedTotal = items.reduce((sum, i) => sum + (i.price ?? 0) * i.quantity, 0)
+                const hasUnpriced = items.some((i) => i.price == null)
+                return (
+                  <div className="space-y-3 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Items ({totalItems()})</span>
+                      <span className="font-medium">
+                        {pricedTotal > 0 ? `₹${pricedTotal.toLocaleString('en-IN')}` : 'Price on Request'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Delivery</span>
+                      <span className="font-medium text-green-600">
+                        {pricedTotal >= 50000 ? 'Free (Above ₹50,000)' : 'Calculated at checkout'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">GST</span>
+                      <span className="font-medium">Included in DLP</span>
+                    </div>
+                    <div className="border-t pt-3 flex justify-between font-bold text-nvc-navy">
+                      <span>Total</span>
+                      <span>
+                        {pricedTotal > 0
+                          ? `₹${pricedTotal.toLocaleString('en-IN')}${hasUnpriced ? ' + Quote' : ''}`
+                          : 'Price on Request'}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })()}
 
               {/* Coupon */}
               <div className="mt-4 space-y-2">

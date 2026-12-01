@@ -14,6 +14,9 @@ export interface Product {
   colour_temperature: string | null
   ip_rating: string | null
   application: string | null
+  price?: number | null
+  mrp?: number | null
+  warranty_months?: number | null
   placeholder_price: boolean
   is_featured: boolean
   is_new: boolean
@@ -59,6 +62,9 @@ export interface ProductListItem {
   sku: string
   short_description: string
   wattage: string | null
+  price?: number | null
+  mrp?: number | null
+  warranty_months?: number | null
   placeholder_price: boolean
   is_featured: boolean
   is_new: boolean
@@ -103,6 +109,8 @@ export interface CartItem {
   variant_id: number | null
   variant_name: string | null
   quantity: number
+  price?: number | null
+  mrp?: number | null
   image_url: string | null
   stock_status: string
 }
@@ -152,6 +160,8 @@ export interface OrderItem {
   sku: string
   variant_name: string | null
   quantity: number
+  price?: number | null
+  mrp?: number | null
   image_url: string | null
 }
 

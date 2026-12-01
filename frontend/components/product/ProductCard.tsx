@@ -132,7 +132,25 @@ export default function ProductCard({ product }: ProductCardProps) {
           )}
 
           {/* Price */}
-          <p className="text-nvc-blue font-semibold text-sm">Price on Request</p>
+          {product.price != null ? (
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <span className="text-nvc-navy font-bold text-base">
+                ₹{Number(product.price).toLocaleString('en-IN')}
+              </span>
+              {product.mrp != null && product.mrp > product.price && (
+                <>
+                  <span className="text-xs text-gray-400 line-through">
+                    ₹{Number(product.mrp).toLocaleString('en-IN')}
+                  </span>
+                  <span className="text-[11px] font-semibold text-green-700 bg-green-50 px-1.5 py-0.5 rounded">
+                    {Math.round(((product.mrp - product.price) / product.mrp) * 100)}% OFF
+                  </span>
+                </>
+              )}
+            </div>
+          ) : (
+            <p className="text-nvc-blue font-semibold text-sm">Price on Request</p>
+          )}
 
           {/* Stock badge */}
           <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full w-fit', stockBadge.color)}>
@@ -142,8 +160,8 @@ export default function ProductCard({ product }: ProductCardProps) {
           {/* Actions */}
           <div className="flex items-center gap-2 mt-auto pt-2">
             <Button size="sm" className="flex-1 text-xs" asChild>
-              <Link href={`/p/${product.slug}?enquiry=quote`}>
-                Get a Quote
+              <Link href={`/p/${product.slug}`}>
+                {product.price != null ? 'View & Order' : 'Get a Quote'}
               </Link>
             </Button>
             <label className="flex items-center gap-1 text-xs text-gray-500 cursor-pointer select-none">

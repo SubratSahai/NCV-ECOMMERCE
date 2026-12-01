@@ -1,8 +1,9 @@
 import { getDb } from '../../config/database';
 import { runMigrations } from '../migrate';
-import { generateId } from '../../utils/helpers';
+import { generateId, slugify } from '../../utils/helpers';
 import { hashPassword } from '../../utils/password';
 import { config } from '../../config';
+import { CATALOG_PRODUCTS } from './catalogData';
 
 async function seed(): Promise<void> {
   runMigrations();
@@ -82,192 +83,48 @@ async function seed(): Promise<void> {
     catMap[sc.slug] = existing.id;
   }
 
-  // --- Products ---
-  interface ProductSeed {
-    name: string;
-    slug: string;
-    sku: string;
-    wattage: number;
-    categorySlug: string;
-    shortDesc: string;
-    specs: Array<{ key: string; value: string }>;
-    application?: string;
-    ipRating?: string;
+  // --- Products (Full LUCASTA & NVC Catalogue) ---
+  // Remove old placeholder products that are not in the new catalogue (and not referenced by orders)
+  const validSkus = CATALOG_PRODUCTS.map((p) => p.sku);
+  const existingProducts = db.prepare(`SELECT id, sku FROM products`).all() as Array<{ id: string; sku: string | null }>;
+  for (const ep of existingProducts) {
+    if (!ep.sku || !validSkus.includes(ep.sku)) {
+      const hasOrders = db.prepare(`SELECT 1 FROM order_lines WHERE product_id = ? LIMIT 1`).get(ep.id);
+      if (!hasOrders) {
+        db.prepare(`DELETE FROM products WHERE id = ?`).run(ep.id);
+      }
+    }
   }
 
-  const products: ProductSeed[] = [
-    // LED Battens
-    ...([5, 12, 20, 24, 36] as number[]).map((w) => ({
-      name: `LUCASTA LED Batten ${w}W`,
-      slug: `lucasta-led-batten-${w}w`,
-      sku: `LUC-BTN-${w}W`,
-      wattage: w,
-      categorySlug: 'led-battens',
-      shortDesc: `${w}W LED Batten light for home and commercial use`,
-      application: 'Office, Home, Retail',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'Voltage', value: '170-270V AC' },
-        { key: 'Power Factor', value: '>0.9' },
-        { key: 'IP Rating', value: 'IP20' },
-      ],
-    })),
-    // LED Bulbs - Emergency
-    ...([9, 12] as number[]).map((w) => ({
-      name: `LUCASTA LED Emergency Bulb ${w}W`,
-      slug: `lucasta-led-emergency-bulb-${w}w`,
-      sku: `LUC-EMG-${w}W`,
-      wattage: w,
-      categorySlug: 'led-bulbs',
-      shortDesc: `${w}W LED Emergency Bulb with built-in battery backup`,
-      application: 'Home, Emergency',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'Base', value: 'B22/E27' },
-        { key: 'Backup Time', value: '4 Hours' },
-        { key: 'Voltage', value: '170-270V AC' },
-      ],
-    })),
-    // LED Bulbs - A-type
-    ...([5, 7, 9, 12, 15, 18, 20] as number[]).map((w) => ({
-      name: `LUCASTA LED A-Type Bulb ${w}W`,
-      slug: `lucasta-led-a-type-bulb-${w}w`,
-      sku: `LUC-ATP-${w}W`,
-      wattage: w,
-      categorySlug: 'led-bulbs',
-      shortDesc: `${w}W A-type LED Bulb`,
-      application: 'Home, Office',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'Base', value: 'E27/B22' },
-        { key: 'Voltage', value: '170-270V AC' },
-        { key: 'Colour Temperature', value: '6500K / 3000K' },
-      ],
-    })),
-    // LED Bulbs - T-type
-    ...([30, 40, 50] as number[]).map((w) => ({
-      name: `LUCASTA LED T-Bulb ${w}W`,
-      slug: `lucasta-led-t-bulb-${w}w`,
-      sku: `LUC-TBL-${w}W`,
-      wattage: w,
-      categorySlug: 'led-bulbs',
-      shortDesc: `${w}W T-Shaped LED Bulb for high ceilings`,
-      application: 'Commercial, Warehouse',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'Base', value: 'E27' },
-        { key: 'Voltage', value: '170-270V AC' },
-      ],
-    })),
-    // LED Panel - Slim Conceal
-    ...([6, 9, 12, 15, 18, 22] as number[]).map((w) => ({
-      name: `LUCASTA LED Slim Conceal Panel ${w}W`,
-      slug: `lucasta-led-slim-conceal-panel-${w}w`,
-      sku: `LUC-SCP-${w}W`,
-      wattage: w,
-      categorySlug: 'led-panel-lights',
-      shortDesc: `${w}W Slim Conceal LED Panel Light`,
-      application: 'Office, Hospital, Mall',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'IP Rating', value: 'IP40' },
-        { key: 'Colour Temperature', value: '6500K' },
-      ],
-    })),
-    // LED Panel - Surface
-    ...([9, 15, 22] as number[]).map((w) => ({
-      name: `LUCASTA LED Surface Panel ${w}W`,
-      slug: `lucasta-led-surface-panel-${w}w`,
-      sku: `LUC-SRP-${w}W`,
-      wattage: w,
-      categorySlug: 'led-panel-lights',
-      shortDesc: `${w}W Surface Mount LED Panel Light`,
-      application: 'Office, Retail',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'IP Rating', value: 'IP40' },
-        { key: 'Colour Temperature', value: '6500K' },
-      ],
-    })),
-    // LED Street Lights
-    ...([18, 30, 50, 70, 100, 120, 150] as number[]).map((w) => ({
-      name: `LUCASTA LED Street Light ${w}W`,
-      slug: `lucasta-led-street-light-${w}w`,
-      sku: `LUC-STL-${w}W`,
-      wattage: w,
-      categorySlug: 'led-street-lights',
-      shortDesc: `${w}W LED Street Light for roads and highways`,
-      application: 'Road, Highway, Parking',
-      ipRating: 'IP65',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'IP Rating', value: 'IP65' },
-        { key: 'Voltage', value: '85-265V AC' },
-        { key: 'Colour Temperature', value: '5700K' },
-        { key: 'Material', value: 'Die-cast Aluminium' },
-      ],
-    })),
-    // LED Flood Lights - IP65
-    ...([30, 50, 70, 100, 150, 200] as number[]).map((w) => ({
-      name: `LUCASTA LED Flood Light ${w}W IP65`,
-      slug: `lucasta-led-flood-light-${w}w-ip65`,
-      sku: `LUC-FLD-${w}W`,
-      wattage: w,
-      categorySlug: 'led-flood-lights',
-      shortDesc: `${w}W IP65 LED Flood Light for outdoor use`,
-      application: 'Outdoor, Security, Sports',
-      ipRating: 'IP65',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'IP Rating', value: 'IP65' },
-        { key: 'Voltage', value: '85-265V AC' },
-      ],
-    })),
-    // LED Flood - Heavy Duty
-    ...([50, 100, 150, 200, 300, 400, 500] as number[]).map((w) => ({
-      name: `LUCASTA Heavy Duty LED Flood Light ${w}W`,
-      slug: `lucasta-heavy-duty-led-flood-light-${w}w`,
-      sku: `LUC-HDF-${w}W`,
-      wattage: w,
-      categorySlug: 'led-flood-lights',
-      shortDesc: `${w}W Heavy Duty LED Flood Light`,
-      application: 'Industrial, Stadium, Construction',
-      ipRating: 'IP66',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'IP Rating', value: 'IP66' },
-        { key: 'Voltage', value: '85-265V AC' },
-        { key: 'Material', value: 'Die-cast Aluminium' },
-      ],
-    })),
-    // LED High Bay
-    ...([30, 50, 80, 100, 150, 200, 250, 300] as number[]).map((w) => ({
-      name: `LUCASTA LED High Bay ${w}W`,
-      slug: `lucasta-led-high-bay-${w}w`,
-      sku: `LUC-HBY-${w}W`,
-      wattage: w,
-      categorySlug: 'led-high-bay',
-      shortDesc: `${w}W LED High Bay light for warehouses and industrial spaces`,
-      application: 'Warehouse, Factory, Workshop',
-      ipRating: 'IP65',
-      specs: [
-        { key: 'Wattage', value: `${w}W` },
-        { key: 'IP Rating', value: 'IP65' },
-        { key: 'Voltage', value: '85-265V AC' },
-        { key: 'Colour Temperature', value: '6500K' },
-      ],
-    })),
-  ];
-
   const insertProduct = db.prepare(`
-    INSERT OR IGNORE INTO products
-      (id, brand_id, category_id, name, slug, sku, short_description, price, mrp, placeholder_price, wattage, ip_rating, application, is_active)
+    INSERT INTO products
+      (id, brand_id, category_id, name, slug, sku, short_description, description, price, mrp, placeholder_price, wattage, ip_rating, application, warranty_months, is_featured, is_active)
     VALUES
-      (?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, ?, 1)
+      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    ON CONFLICT(slug) DO UPDATE SET
+      category_id = excluded.category_id,
+      name = excluded.name,
+      sku = excluded.sku,
+      short_description = excluded.short_description,
+      description = excluded.description,
+      price = excluded.price,
+      mrp = excluded.mrp,
+      placeholder_price = excluded.placeholder_price,
+      wattage = excluded.wattage,
+      ip_rating = excluded.ip_rating,
+      application = excluded.application,
+      warranty_months = excluded.warranty_months,
+      is_featured = excluded.is_featured,
+      is_active = 1
+  `);
+
+  const insertImage = db.prepare(`
+    INSERT INTO product_images (id, product_id, url, alt, is_primary, sort_order)
+    VALUES (?, ?, ?, ?, 1, 0)
   `);
 
   const insertSpec = db.prepare(`
-    INSERT OR IGNORE INTO product_specifications (id, product_id, key, value, sort_order)
+    INSERT INTO product_specifications (id, product_id, key, value, sort_order)
     VALUES (?, ?, ?, ?, ?)
   `);
 
@@ -276,18 +133,54 @@ async function seed(): Promise<void> {
     VALUES (?, ?, 100, 0, 10)
   `);
 
-  for (const p of products) {
-    const catId = catMap[p.categorySlug];
+  for (const p of CATALOG_PRODUCTS) {
+    const catId = catMap[p.categorySlug] ?? catMap['led-lighting'];
     if (!catId) continue;
 
+    const slug = slugify(`${p.name}-${p.sku}`);
     const pid = generateId();
-    insertProduct.run(pid, bid, catId, p.name, p.slug, p.sku, p.shortDesc, p.wattage, p.ipRating ?? null, p.application ?? null);
+    const fullDesc = `${p.shortDesc} Dealer Price (DLP) is inclusive of GST. Free delivery on orders above ₹50,000. ${
+      p.warrantyMonths === 12
+        ? '1 Year Warranty (piece-to-piece replacement).'
+        : '2 Years Warranty (piece-to-piece replacement up to 100W; above 100W repaired & returned within warranty period).'
+    }`;
 
-    // Check if product was actually inserted (may already exist)
-    const existingProduct = db.prepare(`SELECT id FROM products WHERE slug = ?`).get(p.slug) as { id: string };
+    insertProduct.run(
+      pid,
+      bid,
+      catId,
+      p.name,
+      slug,
+      p.sku,
+      p.shortDesc,
+      fullDesc,
+      p.price,
+      p.mrp,
+      p.price != null ? 0 : 1,
+      p.wattage,
+      p.ipRating ?? null,
+      p.application ?? null,
+      p.warrantyMonths,
+      p.isFeatured ?? 0
+    );
+
+    const existingProduct = db.prepare(`SELECT id FROM products WHERE slug = ?`).get(slug) as { id: string };
     const actualPid = existingProduct.id;
 
-    p.specs.forEach((spec, i) => {
+    db.prepare(`DELETE FROM product_images WHERE product_id = ?`).run(actualPid);
+    insertImage.run(generateId(), actualPid, p.image, p.name);
+
+    db.prepare(`DELETE FROM product_specifications WHERE product_id = ?`).run(actualPid);
+    const specs: Array<{ key: string; value: string }> = [
+      { key: 'Item Code / SKU', value: p.sku },
+      ...(p.wattage != null ? [{ key: 'Wattage', value: `${p.wattage}W` }] : []),
+      ...(p.pkg != null ? [{ key: 'Package Qty', value: `${p.pkg} pcs/box` }] : []),
+      ...(p.ipRating ? [{ key: 'IP Rating', value: p.ipRating }] : []),
+      { key: 'Warranty', value: `${p.warrantyMonths / 12} Year${p.warrantyMonths > 12 ? 's' : ''}` },
+      { key: 'Price Terms', value: 'DLP inclusive of GST' },
+      { key: 'Delivery', value: 'Free on orders above ₹50,000' },
+    ];
+    specs.forEach((spec, i) => {
       insertSpec.run(generateId(), actualPid, spec.key, spec.value, i);
     });
 
@@ -313,7 +206,7 @@ async function seed(): Promise<void> {
     insertPincode.run(generateId(), pin.pincode, pin.city, pin.state, pin.days);
   }
 
-  console.log(`[Seed] Inserted ${products.length} products`);
+  console.log(`[Seed] Upserted ${CATALOG_PRODUCTS.length} products`);
   console.log('[Seed] Done!');
 }
 

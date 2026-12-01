@@ -87,7 +87,7 @@ export function CheckoutClient() {
           product_name: item.product_name,
           sku: item.sku,
           quantity: item.quantity,
-          unit_price: null,
+          unit_price: item.price ?? null,
         })),
         notes: [
           `Payment Method: ${method}`,
