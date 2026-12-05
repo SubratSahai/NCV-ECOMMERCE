@@ -245,6 +245,7 @@ export interface ApiResponse<T> {
 export interface ProductFilters {
   brand?: string[]
   category?: string
+  wattages?: number[]
   min_wattage?: number
   max_wattage?: number
   colour_temperature?: string[]

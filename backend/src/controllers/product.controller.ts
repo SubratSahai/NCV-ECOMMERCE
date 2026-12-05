@@ -5,16 +5,39 @@ import { successResponse } from '../utils/helpers';
 
 export function listProducts(req: Request, res: Response, next: NextFunction): void {
   try {
+    const parseList = (val: unknown): string[] | undefined => {
+      if (!val) return undefined;
+      if (Array.isArray(val)) return val.map(String).filter(Boolean);
+      return String(val).split(',').map((s) => s.trim()).filter(Boolean);
+    };
+
+    const wattageList = parseList(req.query.wattages)?.map(Number).filter((n) => !Number.isNaN(n));
+    const ipList = parseList(req.query.ip_rating);
+    const colourList = parseList(req.query.colour_temperature ?? req.query.colour_temp);
+    const appList = parseList(req.query.application);
+
+    let sortBy = req.query.sort_by as string | undefined;
+    let sortOrder = (req.query.sort_order as 'asc' | 'desc') || 'desc';
+    const sortParam = req.query.sort as string | undefined;
+    if (sortParam === 'price_asc') { sortBy = 'price'; sortOrder = 'asc'; }
+    else if (sortParam === 'price_desc') { sortBy = 'price'; sortOrder = 'desc'; }
+    else if (sortParam === 'wattage_asc') { sortBy = 'wattage'; sortOrder = 'asc'; }
+    else if (sortParam === 'name_asc') { sortBy = 'name'; sortOrder = 'asc'; }
+
     const filters = {
       brand: req.query.brand as string | undefined,
       category: req.query.category as string | undefined,
+      search: (req.query.q ?? req.query.search) as string | undefined,
       wattage: req.query.wattage ? Number(req.query.wattage) : undefined,
-      ipRating: req.query.ip_rating as string | undefined,
-      colourTemp: req.query.colour_temp as string | undefined,
-      application: req.query.application as string | undefined,
-      availability: req.query.availability === 'true',
-      sortBy: req.query.sort_by as string | undefined,
-      sortOrder: (req.query.sort_order as 'asc' | 'desc') || 'desc',
+      wattages: wattageList,
+      minWattage: req.query.min_wattage ? Number(req.query.min_wattage) : undefined,
+      maxWattage: req.query.max_wattage ? Number(req.query.max_wattage) : undefined,
+      ipRatings: ipList,
+      colourTemps: colourList,
+      applications: appList,
+      availability: req.query.availability === 'true' || req.query.in_stock === 'true',
+      sortBy,
+      sortOrder,
       page: req.query.page ? Number(req.query.page) : 1,
       limit: req.query.limit ? Number(req.query.limit) : 20,
     };

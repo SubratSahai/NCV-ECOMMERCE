@@ -32,6 +32,6 @@ router.post('/', validateBody(enquirySchema), enquiryCtrl.createEnquiry);
 router.post('/dealer-application', validateBody(dealerSchema), enquiryCtrl.createDealerApplication);
 
 router.get('/', authMiddleware, adminMiddleware, enquiryCtrl.listEnquiries);
-router.patch('/:id/status', authMiddleware, adminMiddleware, validateBody(z.object({ status: z.enum(['new', 'in_progress', 'quoted', 'closed']) })), enquiryCtrl.updateEnquiryStatus);
+router.patch('/:id/status', authMiddleware, adminMiddleware, validateBody(z.object({ status: z.enum(['new', 'in_progress', 'quoted', 'negotiation', 'won', 'closed']) })), enquiryCtrl.updateEnquiryStatus);
 
 export default router;

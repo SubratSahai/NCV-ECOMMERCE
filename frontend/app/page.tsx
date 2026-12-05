@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import HeroCarousel from '@/components/home/HeroCarousel';
+import OffersCarousel from '@/components/home/OffersCarousel';
 import TrustStrip from '@/components/home/TrustStrip';
 import CategoryGrid from '@/components/home/CategoryGrid';
 import FeaturedProducts from '@/components/home/FeaturedProducts';
@@ -21,8 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function HomePage() {
   return (
     <div className="flex flex-col w-full">
-      <HeroCarousel />
+      <OffersCarousel />
       <TrustStrip />
+      <HeroCarousel />
       <CategoryGrid />
       <FeaturedProducts />
       <ApplicationGrid />

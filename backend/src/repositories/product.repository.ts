@@ -9,9 +9,15 @@ export interface ProductFilters {
   minPrice?: number;
   maxPrice?: number;
   wattage?: number;
+  wattages?: number[];
+  minWattage?: number;
+  maxWattage?: number;
   ipRating?: string;
+  ipRatings?: string[];
   colourTemp?: string;
+  colourTemps?: string[];
   application?: string;
+  applications?: string[];
   availability?: boolean;
   search?: string;
   sortBy?: string;
@@ -32,23 +38,57 @@ export function findProducts(filters: ProductFilters): { data: Product[]; total:
     conditions.push('b.slug = ?');
     params.push(filters.brand);
   }
-  if (filters.category) {
+  if (filters.category && filters.category !== 'led-lighting') {
     conditions.push('(c.slug = ? OR parent_c.slug = ?)');
     params.push(filters.category, filters.category);
+  } else if (filters.category === 'led-lighting') {
+    conditions.push("c.slug != 'electrical-accessories'");
   }
-  if (filters.wattage !== undefined) {
+  if (filters.search) {
+    conditions.push('(p.name LIKE ? OR p.sku LIKE ? OR p.short_description LIKE ?)');
+    params.push(`%${filters.search}%`, `%${filters.search}%`, `%${filters.search}%`);
+  }
+  if (filters.wattages && filters.wattages.length > 0) {
+    const placeholders = filters.wattages.map(() => '?').join(',');
+    conditions.push(`p.wattage IN (${placeholders})`);
+    params.push(...filters.wattages);
+  } else if (filters.wattage !== undefined) {
     conditions.push('p.wattage = ?');
     params.push(filters.wattage);
   }
-  if (filters.ipRating) {
+  if (filters.minWattage !== undefined) {
+    conditions.push('p.wattage >= ?');
+    params.push(filters.minWattage);
+  }
+  if (filters.maxWattage !== undefined) {
+    conditions.push('p.wattage <= ?');
+    params.push(filters.maxWattage);
+  }
+  if (filters.ipRatings && filters.ipRatings.length > 0) {
+    const placeholders = filters.ipRatings.map(() => '?').join(',');
+    conditions.push(`p.ip_rating IN (${placeholders})`);
+    params.push(...filters.ipRatings);
+  } else if (filters.ipRating) {
     conditions.push('p.ip_rating = ?');
     params.push(filters.ipRating);
   }
-  if (filters.colourTemp) {
-    conditions.push('p.colour_temp = ?');
-    params.push(filters.colourTemp);
+  if (filters.colourTemps && filters.colourTemps.length > 0) {
+    const sub = filters.colourTemps.map(() => '(p.colour_temp LIKE ? OR p.name LIKE ? OR p.short_description LIKE ?)').join(' OR ');
+    conditions.push(`(${sub})`);
+    for (const ct of filters.colourTemps) {
+      params.push(`%${ct}%`, `%${ct}%`, `%${ct}%`);
+    }
+  } else if (filters.colourTemp) {
+    conditions.push('(p.colour_temp LIKE ? OR p.name LIKE ? OR p.short_description LIKE ?)');
+    params.push(`%${filters.colourTemp}%`, `%${filters.colourTemp}%`, `%${filters.colourTemp}%`);
   }
-  if (filters.application) {
+  if (filters.applications && filters.applications.length > 0) {
+    const sub = filters.applications.map(() => 'p.application LIKE ?').join(' OR ');
+    conditions.push(`(${sub})`);
+    for (const app of filters.applications) {
+      params.push(`%${app}%`);
+    }
+  } else if (filters.application) {
     conditions.push('p.application LIKE ?');
     params.push(`%${filters.application}%`);
   }

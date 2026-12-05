@@ -110,9 +110,10 @@ function SearchResultsContent() {
                     className="text-sm border border-gray-200 rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-nvc-blue"
                   >
                     <option value="relevance">Relevance</option>
+                    <option value="price_asc">Price: Low to High</option>
+                    <option value="price_desc">Price: High to Low</option>
                     <option value="popular">Most Popular</option>
                     <option value="newest">Newest First</option>
-                    <option value="top_rated">Top Rated</option>
                   </select>
                 </div>
               </div>

@@ -1,6 +1,5 @@
 'use client'
 
-import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { Brand, ProductFilters as ProductFiltersType } from '@/types'
@@ -11,20 +10,24 @@ interface ProductFiltersProps {
   brands: Brand[]
 }
 
-const COLOUR_TEMPS = [
-  { label: 'Warm White (2700-3000K)', value: 'Warm White' },
-  { label: 'Neutral White (4000K)', value: 'Neutral White' },
-  { label: 'Cool White (5000-6500K)', value: 'Cool White' },
-  { label: 'Daylight', value: 'Daylight' },
+const WATTAGE_OPTIONS = [
+  3, 4, 5, 6, 7, 8, 9, 12, 15, 18, 20, 22, 24, 30, 40, 50, 72, 100, 150, 200, 300, 400,
 ]
 
-const IP_RATINGS = ['IP20', 'IP44', 'IP54', 'IP65', 'IP66', 'IP67']
+const COLOUR_TEMPS = [
+  { label: 'Warm White (3000K)', value: 'Warm' },
+  { label: 'Cool White (6500K)', value: 'Cool' },
+  { label: '3-in-1 (WW/NW/CW)', value: '3IN1' },
+  { label: 'RGB', value: 'RGB' },
+]
 
-const APPLICATIONS = ['Home', 'Office', 'Industrial', 'Outdoor', 'Retail', 'Hospitality']
+const IP_RATINGS = ['IP20', 'IP65', 'IP66']
 
-export default function ProductFilters({ filters, onChange, brands }: ProductFiltersProps) {
+const APPLICATIONS = ['Home', 'Office', 'Industrial', 'Outdoor', 'Retail', 'Warehouse', 'Hospitality']
+
+export default function ProductFilters({ filters, onChange }: ProductFiltersProps) {
   const hasActiveFilters = Boolean(
-    (filters.brand && filters.brand.length > 0) ||
+    (filters.wattages && filters.wattages.length > 0) ||
       filters.min_wattage !== undefined ||
       filters.max_wattage !== undefined ||
       (filters.colour_temperature && filters.colour_temperature.length > 0) ||
@@ -34,7 +37,7 @@ export default function ProductFilters({ filters, onChange, brands }: ProductFil
   )
 
   const toggleArrayFilter = (
-    key: 'brand' | 'colour_temperature' | 'ip_rating' | 'application',
+    key: 'colour_temperature' | 'ip_rating' | 'application',
     value: string
   ) => {
     const current = filters[key] ?? []
@@ -42,6 +45,14 @@ export default function ProductFilters({ filters, onChange, brands }: ProductFil
       ? current.filter((v) => v !== value)
       : [...current, value]
     onChange({ ...filters, [key]: next.length > 0 ? next : undefined, page: 1 })
+  }
+
+  const toggleWattage = (watt: number) => {
+    const current = filters.wattages ?? []
+    const next = current.includes(watt)
+      ? current.filter((w) => w !== watt)
+      : [...current, watt]
+    onChange({ ...filters, wattages: next.length > 0 ? next : undefined, page: 1 })
   }
 
   const handleClearAll = () => {
@@ -52,11 +63,6 @@ export default function ProductFilters({ filters, onChange, brands }: ProductFil
       page: 1,
     })
   }
-
-  const wattageRange: [number, number] = [
-    filters.min_wattage ?? 0,
-    filters.max_wattage ?? 500,
-  ]
 
   return (
     <aside className="space-y-6 bg-white rounded-xl p-4 shadow-sm border border-gray-100">
@@ -69,73 +75,39 @@ export default function ProductFilters({ filters, onChange, brands }: ProductFil
             onClick={handleClearAll}
             className="text-xs text-nvc-blue hover:text-blue-700 h-auto px-2 py-1"
           >
-            Clear All Filters
+            Clear All
           </Button>
         )}
       </div>
 
-      {/* Price Note */}
-      <div className="bg-nvc-grey rounded-lg p-3">
-        <h3 className="font-medium text-xs text-nvc-navy mb-1">Pricing</h3>
-        <p className="text-xs text-gray-600">
-          All products are <span className="font-semibold text-nvc-blue">Price on Request</span> for
-          tailored B2B &amp; project quotes.
-        </p>
-      </div>
-
-      {/* Brands */}
-      {brands.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="font-manrope font-semibold text-sm text-gray-900">Brands</h3>
-          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-            {brands.slice(0, 10).map((brand) => {
-              const checked = filters.brand?.includes(brand.slug) ?? false
-              return (
-                <label
-                  key={brand.id}
-                  className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:text-nvc-navy"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleArrayFilter('brand', brand.slug)}
-                    className="rounded border-gray-300 text-nvc-blue focus:ring-nvc-blue"
-                  />
-                  <span className="truncate">{brand.name}</span>
-                </label>
-              )
-            })}
-          </div>
+      {/* Wattage Number Chips */}
+      <div className="space-y-2.5">
+        <h3 className="font-manrope font-semibold text-sm text-gray-900">Wattage (W)</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {WATTAGE_OPTIONS.map((w) => {
+            const active = filters.wattages?.includes(w) ?? false
+            return (
+              <button
+                key={w}
+                type="button"
+                onClick={() => toggleWattage(w)}
+                className={cn(
+                  'text-xs px-2.5 py-1 rounded-md border font-medium transition-all duration-150 active:scale-90',
+                  active
+                    ? 'bg-nvc-navy text-white border-nvc-navy shadow-sm'
+                    : 'bg-white text-gray-700 border-gray-200 hover:border-nvc-blue hover:text-nvc-blue'
+                )}
+              >
+                {w}W
+              </button>
+            )
+          })}
         </div>
-      )}
-
-      {/* Wattage Range */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="font-manrope font-semibold text-sm text-gray-900">Wattage</h3>
-          <span className="text-xs text-gray-500">
-            {wattageRange[0]}W - {wattageRange[1]}W
-          </span>
-        </div>
-        <Slider
-          min={0}
-          max={500}
-          step={5}
-          value={wattageRange}
-          onValueChange={([min, max]) =>
-            onChange({
-              ...filters,
-              min_wattage: min > 0 ? min : undefined,
-              max_wattage: max < 500 ? max : undefined,
-              page: 1,
-            })
-          }
-        />
       </div>
 
       {/* Colour Temperature */}
       <div className="space-y-2">
-        <h3 className="font-manrope font-semibold text-sm text-gray-900">Colour Temperature</h3>
+        <h3 className="font-manrope font-semibold text-sm text-gray-900">Colour / Variant</h3>
         <div className="flex flex-wrap gap-1.5">
           {COLOUR_TEMPS.map((ct) => {
             const active = filters.colour_temperature?.includes(ct.value) ?? false
@@ -161,22 +133,23 @@ export default function ProductFilters({ filters, onChange, brands }: ProductFil
       {/* IP Rating */}
       <div className="space-y-2">
         <h3 className="font-manrope font-semibold text-sm text-gray-900">IP Rating</h3>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {IP_RATINGS.map((ip) => {
             const checked = filters.ip_rating?.includes(ip) ?? false
             return (
-              <label
+              <button
                 key={ip}
-                className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:text-nvc-navy"
+                type="button"
+                onClick={() => toggleArrayFilter('ip_rating', ip)}
+                className={cn(
+                  'text-xs px-2.5 py-1 rounded-md border font-medium transition-colors',
+                  checked
+                    ? 'bg-nvc-blue text-white border-nvc-blue'
+                    : 'bg-white text-gray-700 border-gray-200 hover:border-nvc-blue'
+                )}
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleArrayFilter('ip_rating', ip)}
-                  className="rounded border-gray-300 text-nvc-blue focus:ring-nvc-blue"
-                />
-                <span>{ip}</span>
-              </label>
+                {ip}
+              </button>
             )
           })}
         </div>

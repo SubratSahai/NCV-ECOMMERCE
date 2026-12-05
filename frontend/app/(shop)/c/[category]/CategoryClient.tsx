@@ -60,6 +60,16 @@ export default function CategoryClient({ categorySlug }: CategoryClientProps) {
         })),
     })
   )
+  filters.wattages?.forEach((w) =>
+    appliedChips.push({
+      label: `${w}W`,
+      onRemove: () =>
+        setFilters((f) => {
+          const next = f.wattages?.filter((x) => x !== w)
+          return { ...f, wattages: next && next.length > 0 ? next : undefined, page: 1 }
+        }),
+    })
+  )
   if (filters.min_wattage !== undefined || filters.max_wattage !== undefined) {
     appliedChips.push({
       label: `Wattage: ${filters.min_wattage ?? 0}W - ${filters.max_wattage ?? 500}W`,
@@ -187,9 +197,10 @@ export default function CategoryClient({ categorySlug }: CategoryClientProps) {
                     className="text-sm border border-gray-200 rounded-md px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-nvc-blue"
                   >
                     <option value="relevance">Relevance</option>
+                    <option value="price_asc">Price: Low to High</option>
+                    <option value="price_desc">Price: High to Low</option>
                     <option value="popular">Most Popular</option>
                     <option value="newest">Newest First</option>
-                    <option value="top_rated">Top Rated</option>
                   </select>
                 </div>
               </div>

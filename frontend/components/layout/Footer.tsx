@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ChevronDown,
@@ -29,11 +30,11 @@ const FOOTER_COLUMNS = [
     title: 'Shop',
     links: [
       { label: 'LED Lighting', href: '/c/led-lighting' },
-      { label: 'Energy Meters', href: '/c/energy-meters' },
-      { label: 'Industrial', href: '/c/industrial' },
-      { label: 'Outdoor', href: '/c/outdoor' },
-      { label: 'Decorative', href: '/c/decorative' },
-      { label: 'Accessories', href: '/c/accessories' },
+      { label: 'Panel Lights', href: '/c/led-panel-lights' },
+      { label: 'Industrial', href: '/c/industrial-lighting' },
+      { label: 'Outdoor', href: '/c/outdoor-lighting' },
+      { label: 'Decorative', href: '/c/decorative-lighting' },
+      { label: 'Accessories', href: '/c/electrical-accessories' },
     ],
   },
   {
@@ -85,16 +86,25 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
           {/* Col 1: Brand & Social */}
           <div className="space-y-4">
-            <Link href="/" className="inline-flex flex-col leading-none">
-              <span
-                className="text-2xl font-bold tracking-tight text-[#2563EB]"
-                style={{ fontFamily: 'var(--font-manrope)' }}
-              >
-                NVC
-              </span>
-              <span className="text-[11px] font-medium tracking-wide text-gray-300 mt-0.5">
-                Electrical &amp; Lighting
-              </span>
+            <Link href="/" className="inline-flex items-center gap-2.5 leading-none group active:scale-95 transition-transform">
+              <div className="relative w-10 h-10 rounded-full overflow-hidden border border-[#D4AF37]/70 shrink-0">
+                <Image
+                  src="/images/logo.jpg"
+                  alt="LUCASTA LED LIGHTS"
+                  fill
+                  className="object-cover"
+                  sizes="40px"
+                />
+              </div>
+              <div className="relative h-9 w-32 bg-white rounded-md px-2 py-1">
+                <Image
+                  src="/images/lucasta-wordmark.jpg"
+                  alt="LUCASTA LED LIGHTS"
+                  fill
+                  className="object-contain p-0.5"
+                  sizes="128px"
+                />
+              </div>
             </Link>
             <p className="text-sm text-gray-300 leading-relaxed">
               Powering Progress. Illuminating Possibilities.

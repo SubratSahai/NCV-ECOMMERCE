@@ -98,9 +98,9 @@ async function seed(): Promise<void> {
 
   const insertProduct = db.prepare(`
     INSERT INTO products
-      (id, brand_id, category_id, name, slug, sku, short_description, description, price, mrp, placeholder_price, wattage, ip_rating, application, warranty_months, is_featured, is_active)
+      (id, brand_id, category_id, name, slug, sku, short_description, description, price, mrp, placeholder_price, wattage, colour_temp, ip_rating, application, warranty_months, is_featured, is_active)
     VALUES
-      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     ON CONFLICT(slug) DO UPDATE SET
       category_id = excluded.category_id,
       name = excluded.name,
@@ -111,6 +111,7 @@ async function seed(): Promise<void> {
       mrp = excluded.mrp,
       placeholder_price = excluded.placeholder_price,
       wattage = excluded.wattage,
+      colour_temp = excluded.colour_temp,
       ip_rating = excluded.ip_rating,
       application = excluded.application,
       warranty_months = excluded.warranty_months,
@@ -145,6 +146,19 @@ async function seed(): Promise<void> {
         : '2 Years Warranty (piece-to-piece replacement up to 100W; above 100W repaired & returned within warranty period).'
     }`;
 
+    const colourTemp =
+      p.sku.includes('RGB') || p.name.includes('RGB')
+        ? 'RGB'
+        : p.sku.includes('3IN1') || p.name.includes('3IN1')
+        ? '3IN1 (Warm / Neutral / Cool)'
+        : p.name.includes('Warm White')
+        ? 'Warm White (3000K)'
+        : p.name.includes('Cool White')
+        ? 'Cool White (6500K)'
+        : p.categorySlug !== 'electrical-accessories'
+        ? 'Warm White / Cool White'
+        : null;
+
     insertProduct.run(
       pid,
       bid,
@@ -158,6 +172,7 @@ async function seed(): Promise<void> {
       p.mrp,
       p.price != null ? 0 : 1,
       p.wattage,
+      colourTemp,
       p.ipRating ?? null,
       p.application ?? null,
       p.warrantyMonths,
@@ -204,6 +219,39 @@ async function seed(): Promise<void> {
   `);
   for (const pin of pincodes) {
     insertPincode.run(generateId(), pin.pincode, pin.city, pin.state, pin.days);
+  }
+
+  // --- Default Home Offers (editable from Admin -> Banners) ---
+  const existingOffers = (db.prepare(`SELECT COUNT(*) as cnt FROM banners WHERE position = 'home_offer'`).get() as { cnt: number }).cnt;
+  if (existingOffers === 0) {
+    const defaultOffers = [
+      {
+        title: 'Free Delivery on Bulk & Dealer Orders Above ₹50,000',
+        image_url: '/images/products/panel-conceal-alu.jpg',
+        link_url: '/business/bulk-order',
+        sort_order: 1,
+      },
+      {
+        title: 'Up to 50% Off MRP on LUCASTA LED Panel Lights & Battens',
+        image_url: '/images/products/batten-t5.jpg',
+        link_url: '/c/led-panel-lights',
+        sort_order: 2,
+      },
+      {
+        title: '2-Year Warranty & Piece-to-Piece Replacement up to 100W',
+        image_url: '/images/products/flood-back-chowk.jpg',
+        link_url: '/c/led-flood-lights',
+        sort_order: 3,
+      },
+    ];
+    const insertOffer = db.prepare(`
+      INSERT INTO banners (id, title, image_url, link_url, position, sort_order, is_active, created_at)
+      VALUES (?, ?, ?, ?, 'home_offer', ?, 1, ?)
+    `);
+    const now = new Date().toISOString();
+    for (const o of defaultOffers) {
+      insertOffer.run(generateId(), o.title, o.image_url, o.link_url, o.sort_order, now);
+    }
   }
 
   console.log(`[Seed] Upserted ${CATALOG_PRODUCTS.length} products`);

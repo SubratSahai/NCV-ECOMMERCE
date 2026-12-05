@@ -99,6 +99,13 @@ export function listNewsletters(req: Request, res: Response, next: NextFunction)
   } catch (err) { next(err); }
 }
 
+export function listAllBanners(_req: Request, res: Response, next: NextFunction): void {
+  try {
+    const rows = getDb().prepare('SELECT * FROM banners ORDER BY sort_order ASC, created_at DESC').all();
+    res.json(successResponse(rows));
+  } catch (err) { next(err); }
+}
+
 export function manageBanner(req: Request, res: Response, next: NextFunction): void {
   try {
     const db = getDb();
@@ -106,9 +113,34 @@ export function manageBanner(req: Request, res: Response, next: NextFunction): v
     const now = new Date().toISOString();
     const { title, image_url, link_url, position, sort_order, is_active, starts_at, ends_at } = req.body;
     db.prepare('INSERT INTO banners (id, title, image_url, link_url, position, sort_order, is_active, starts_at, ends_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      id, title, image_url, link_url ?? null, position ?? 'home_hero', sort_order ?? 0, is_active ?? 1, starts_at ?? null, ends_at ?? null, now
+      id, title, image_url || '/images/products/panel-conceal-alu.jpg', link_url ?? '/search', position ?? 'home_offer', sort_order ?? 0, is_active ?? 1, starts_at ?? null, ends_at ?? null, now
     );
     res.status(201).json(successResponse({ id }, 'Banner created'));
+  } catch (err) { next(err); }
+}
+
+export function updateBanner(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const db = getDb();
+    const { title, image_url, link_url, position, sort_order, is_active } = req.body;
+    db.prepare(`
+      UPDATE banners
+      SET title = COALESCE(?, title),
+          image_url = COALESCE(?, image_url),
+          link_url = COALESCE(?, link_url),
+          position = COALESCE(?, position),
+          sort_order = COALESCE(?, sort_order),
+          is_active = COALESCE(?, is_active)
+      WHERE id = ?
+    `).run(title ?? null, image_url ?? null, link_url ?? null, position ?? null, sort_order ?? null, is_active ?? null, req.params.id);
+    res.json(successResponse(null, 'Banner updated'));
+  } catch (err) { next(err); }
+}
+
+export function deleteBanner(req: Request, res: Response, next: NextFunction): void {
+  try {
+    getDb().prepare('DELETE FROM banners WHERE id = ?').run(req.params.id);
+    res.json(successResponse(null, 'Banner deleted'));
   } catch (err) { next(err); }
 }
 

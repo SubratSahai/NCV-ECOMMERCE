@@ -20,6 +20,9 @@ router.get('/audit-logs', adminCtrl.getAuditLogs);
 router.get('/blog', adminCtrl.listBlogPosts);
 router.post('/blog', adminCtrl.createBlogPost);
 router.get('/newsletters', adminCtrl.listNewsletters);
+router.get('/banners', adminCtrl.listAllBanners);
 router.post('/banners', adminCtrl.manageBanner);
+router.put('/banners/:id', adminCtrl.updateBanner);
+router.delete('/banners/:id', adminCtrl.deleteBanner);
 
 export default router;
