@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { getDb } from '../config/database';
-import { successResponse } from '../utils/helpers';
-import { generateId } from '../utils/helpers';
+import { successResponse, generateId } from '../utils/helpers';
 import { parsePagination } from '../utils/pagination';
+import { DEFAULT_SITE_SETTINGS } from '../config/defaultSettings';
 
 // Blog
 export function listPosts(req: Request, res: Response, next: NextFunction): void {
@@ -58,12 +58,28 @@ export function unsubscribe(req: Request, res: Response, next: NextFunction): vo
 export function checkPincode(req: Request, res: Response, next: NextFunction): void {
   try {
     const pincode = req.query.pincode as string;
-    const result = getDb().prepare("SELECT * FROM delivery_pincodes WHERE pincode = ?").get(pincode) as Record<string, unknown> | undefined;
+    const result = getDb().prepare("SELECT * FROM delivery_pincodes WHERE pincode = ? AND is_serviceable = 1").get(pincode) as Record<string, unknown> | undefined;
     if (!result) {
       res.json(successResponse({ serviceable: false, pincode }));
       return;
     }
     res.json(successResponse({ serviceable: true, ...result }));
+  } catch (err) { next(err); }
+}
+
+// Public Site Settings (Company, Contact, Policies, Applications)
+export function getSiteSettings(_req: Request, res: Response, next: NextFunction): void {
+  try {
+    const rows = getDb().prepare('SELECT key, value FROM site_settings').all() as Array<{ key: string; value: string }>;
+    const result: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
+    for (const row of rows) {
+      try {
+        result[row.key] = JSON.parse(row.value);
+      } catch {
+        result[row.key] = row.value;
+      }
+    }
+    res.json(successResponse(result));
   } catch (err) { next(err); }
 }
 

@@ -30,6 +30,9 @@ const productSchema = z.object({
   warranty_months: z.number().optional(),
   is_active: z.number().optional(),
   is_featured: z.number().optional(),
+  is_best_seller: z.number().optional(),
+  is_new: z.number().optional(),
+  is_trending: z.number().optional(),
   image_url: z.string().optional(),
 });
 

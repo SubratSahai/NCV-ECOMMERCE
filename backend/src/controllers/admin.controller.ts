@@ -150,3 +150,82 @@ export function listAllProducts(req: Request, res: Response, next: NextFunction)
     res.json(successResponse(productRepo.findProducts({ page, limit })));
   } catch (err) { next(err); }
 }
+
+export function updateSiteSettings(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const db = getDb();
+    const now = new Date().toISOString();
+    const body = req.body as Record<string, unknown>;
+    const allowedKeys = ['company_info', 'policies', 'applications'];
+    const upsert = db.prepare(`
+      INSERT INTO site_settings (key, value, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `);
+    const tx = db.transaction(() => {
+      for (const key of allowedKeys) {
+        if (body[key] !== undefined) {
+          upsert.run(key, JSON.stringify(body[key]), now);
+        }
+      }
+    });
+    tx();
+    res.json(successResponse(null, 'Site settings updated'));
+  } catch (err) { next(err); }
+}
+
+export function listPincodes(_req: Request, res: Response, next: NextFunction): void {
+  try {
+    const rows = getDb().prepare('SELECT * FROM delivery_pincodes ORDER BY pincode ASC').all();
+    res.json(successResponse(rows));
+  } catch (err) { next(err); }
+}
+
+export function createPincode(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const db = getDb();
+    const id = generateId();
+    const { pincode, city, state, estimated_days, is_serviceable } = req.body;
+    db.prepare(`
+      INSERT INTO delivery_pincodes (id, pincode, city, state, estimated_days, is_serviceable)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(pincode) DO UPDATE SET
+        city = excluded.city,
+        state = excluded.state,
+        estimated_days = excluded.estimated_days,
+        is_serviceable = excluded.is_serviceable
+    `).run(id, String(pincode).trim(), city, state, Number(estimated_days ?? 3), is_serviceable ?? 1);
+    res.status(201).json(successResponse({ id }, 'Delivery PIN saved'));
+  } catch (err) { next(err); }
+}
+
+export function updatePincode(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const db = getDb();
+    const { pincode, city, state, estimated_days, is_serviceable } = req.body;
+    db.prepare(`
+      UPDATE delivery_pincodes
+      SET pincode = COALESCE(?, pincode),
+          city = COALESCE(?, city),
+          state = COALESCE(?, state),
+          estimated_days = COALESCE(?, estimated_days),
+          is_serviceable = COALESCE(?, is_serviceable)
+      WHERE id = ?
+    `).run(
+      pincode !== undefined ? String(pincode).trim() : null,
+      city ?? null,
+      state ?? null,
+      estimated_days !== undefined ? Number(estimated_days) : null,
+      is_serviceable !== undefined ? Number(is_serviceable) : null,
+      req.params.id
+    );
+    res.json(successResponse(null, 'Delivery PIN updated'));
+  } catch (err) { next(err); }
+}
+
+export function deletePincode(req: Request, res: Response, next: NextFunction): void {
+  try {
+    getDb().prepare('DELETE FROM delivery_pincodes WHERE id = ?').run(req.params.id);
+    res.json(successResponse(null, 'Delivery PIN deleted'));
+  } catch (err) { next(err); }
+}

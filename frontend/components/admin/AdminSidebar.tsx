@@ -11,6 +11,8 @@ import {
   Sparkles,
   Tag,
   FileText,
+  Settings,
+  MapPin,
   ArrowLeft,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -19,11 +21,13 @@ const adminLinks = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/products', label: 'Products', icon: Package },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingCart },
-  { href: '/admin/enquiries', label: 'Enquiries & Bulk Orders', icon: MessageSquare },
+  { href: '/admin/enquiries', label: 'Bulk Orders & Dealers', icon: MessageSquare },
   { href: '/admin/offers', label: 'Offers Carousel', icon: Sparkles },
   { href: '/admin/banners', label: 'All Banners', icon: ImageIcon },
   { href: '/admin/coupons', label: 'Coupons', icon: Tag },
   { href: '/admin/blog', label: 'Blog Editor', icon: FileText },
+  { href: '/admin/settings', label: 'Site Content & Policies', icon: Settings },
+  { href: '/admin/pincodes', label: 'Delivery PINs', icon: MapPin },
 ]
 
 export function AdminSidebar() {

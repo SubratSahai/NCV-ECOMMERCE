@@ -22,6 +22,7 @@ import { useWishlistStore } from '@/lib/store/wishlistStore';
 import { useAuthStore } from '@/lib/store/authStore';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { LocateFixed } from 'lucide-react';
 
 const NAV_ITEMS = [
   { label: 'All Products', href: '/search' },
@@ -44,6 +45,7 @@ export default function Header() {
   const [pinInput, setPinInput] = useState('');
   const [savedPin, setSavedPin] = useState<{ pincode: string; city?: string; days?: number; serviceable?: boolean } | null>(null);
   const [pinChecking, setPinChecking] = useState(false);
+  const [locatingPin, setLocatingPin] = useState(false);
   const [pinError, setPinError] = useState('');
   const cartCount = useCartStore((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const wishlistCount = useWishlistStore((s) => s.items.length);
@@ -56,19 +58,16 @@ export default function Header() {
         const parsed = JSON.parse(raw);
         setSavedPin(parsed);
         setPinInput(parsed.pincode || '');
+      } else if (!sessionStorage.getItem('nvc-pin-prompted')) {
+        sessionStorage.setItem('nvc-pin-prompted', '1');
+        setPinOpen(true);
       }
     } catch {
       // ignore
     }
   }, []);
 
-  const handlePinCheck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = pinInput.trim();
-    if (!/^\d{6}$/.test(cleaned)) {
-      setPinError('Enter a valid 6-digit PIN code');
-      return;
-    }
+  const verifyAndSavePin = async (cleaned: string) => {
     setPinError('');
     setPinChecking(true);
     try {
@@ -78,14 +77,61 @@ export default function Header() {
         ? { pincode: cleaned, city: res.city, days: res.estimated_days, serviceable: true }
         : { pincode: cleaned, serviceable: false };
       setSavedPin(pinInfo);
+      setPinInput(cleaned);
       localStorage.setItem('nvc-pincode', JSON.stringify(pinInfo));
     } catch {
-      const pinInfo = { pincode: cleaned, serviceable: true };
+      const pinInfo = { pincode: cleaned, serviceable: false };
       setSavedPin(pinInfo);
+      setPinInput(cleaned);
       localStorage.setItem('nvc-pincode', JSON.stringify(pinInfo));
     } finally {
       setPinChecking(false);
     }
+  };
+
+  const handlePinCheck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = pinInput.trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      setPinError('Enter a valid 6-digit PIN code');
+      return;
+    }
+    await verifyAndSavePin(cleaned);
+  };
+
+  const handleDetectExactPin = () => {
+    if (!navigator.geolocation) {
+      setPinError('Location access is not supported by your browser. Please enter PIN manually.');
+      return;
+    }
+    setPinError('');
+    setLocatingPin(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
+          );
+          const geo = await res.json();
+          const detected = String(geo?.address?.postcode || '').replace(/\D/g, '').slice(0, 6);
+          if (/^\d{6}$/.test(detected)) {
+            await verifyAndSavePin(detected);
+          } else {
+            setPinError('Could not detect a 6-digit PIN for your location. Enter PIN manually.');
+          }
+        } catch {
+          setPinError('Unable to resolve location PIN. Please enter your 6-digit PIN manually.');
+        } finally {
+          setLocatingPin(false);
+        }
+      },
+      () => {
+        setPinError('Location permission denied. Please enter your desired 6-digit PIN below.');
+        setLocatingPin(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   useEffect(() => {
@@ -105,27 +151,27 @@ export default function Header() {
           compact ? 'shadow-md' : 'shadow-sm'
         )}
       >
-        {/* Level 2 — Logo / Search / Actions (fixed h-16 prevents scroll bounce) */}
-        <div className="mx-auto max-w-screen-xl px-4 flex items-center gap-4 h-16">
+        {/* Level 2 — Logo / Search / Actions (fixed h-[72px] prevents scroll bounce & keeps bigger brand logo prominent) */}
+        <div className="mx-auto max-w-screen-xl px-4 flex items-center gap-4 h-[72px]">
           {/* Logo + Uploaded Wordmark */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0 mr-2 group active:scale-95 transition-transform duration-150">
-            <div className="relative w-10 h-10 rounded-full overflow-hidden border border-[#D4AF37]/70 shadow-sm group-hover:scale-105 transition-transform duration-200 shrink-0">
+          <Link href="/" className="flex items-center gap-3 shrink-0 mr-2 group active:scale-95 transition-transform duration-150">
+            <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-[#D4AF37]/80 shadow-sm group-hover:scale-105 transition-transform duration-200 shrink-0">
               <Image
                 src="/images/logo.jpg"
                 alt="LUCASTA Emblem"
                 fill
                 className="object-cover"
-                sizes="40px"
+                sizes="48px"
                 priority
               />
             </div>
-            <div className="relative h-9 w-28 sm:w-32 shrink-0">
+            <div className="relative h-11 w-40 sm:w-44 shrink-0">
               <Image
                 src="/images/lucasta-wordmark.jpg"
                 alt="LUCASTA LED LIGHTS"
                 fill
                 className="object-contain object-left mix-blend-multiply"
-                sizes="128px"
+                sizes="176px"
                 priority
               />
             </div>
@@ -175,7 +221,7 @@ export default function Header() {
                       maxLength={6}
                       value={pinInput}
                       onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
-                      placeholder="Enter 6-digit PIN"
+                      placeholder="Enter desired 6-digit PIN"
                       className="flex-1 h-9 px-2.5 text-xs border rounded-md focus:outline-none focus:border-blue-500"
                     />
                     <button
@@ -186,17 +232,26 @@ export default function Header() {
                       {pinChecking ? '...' : 'Check'}
                     </button>
                   </form>
+                  <button
+                    type="button"
+                    disabled={locatingPin}
+                    onClick={handleDetectExactPin}
+                    className="mt-2 w-full flex items-center justify-center gap-1.5 h-8 rounded-md border border-blue-200 bg-blue-50/70 text-blue-700 text-xs font-medium hover:bg-blue-100/70 transition-colors"
+                  >
+                    <LocateFixed size={13} />
+                    {locatingPin ? 'Detecting location...' : 'Use My Exact Current PIN'}
+                  </button>
                   {pinError && <p className="text-[11px] text-red-600 mt-1.5">{pinError}</p>}
                   {savedPin && !pinError && (
                     <div className="mt-2.5 text-xs flex items-start gap-1.5">
                       <CheckCircle2
                         size={14}
-                        className={savedPin.serviceable ? 'text-green-600 mt-0.5 shrink-0' : 'text-amber-500 mt-0.5 shrink-0'}
+                        className={savedPin.serviceable ? 'text-green-600 mt-0.5 shrink-0' : 'text-red-500 mt-0.5 shrink-0'}
                       />
-                      <span className="text-gray-600">
+                      <span className={savedPin.serviceable ? 'text-gray-700' : 'text-red-600'}>
                         {savedPin.serviceable
-                          ? `Deliverable to ${savedPin.pincode}${savedPin.city ? ` (${savedPin.city})` : ''}${savedPin.days ? ` in ${savedPin.days} days` : ''}.`
-                          : `Standard dispatch available for ${savedPin.pincode} (confirm at checkout).`}
+                          ? `Delivery available to ${savedPin.pincode}${savedPin.city ? ` (${savedPin.city})` : ''}${savedPin.days ? ` in ${savedPin.days} days` : ''}.`
+                          : `Delivery is currently not available for PIN ${savedPin.pincode}. Check Admin Delivery PINs or enter another PIN.`}
                       </span>
                     </div>
                   )}

@@ -19,7 +19,7 @@ export const useWishlistStore = create<WishlistStore>()(
       items: [],
 
       addItem: (item) => {
-        const exists = get().items.some((i) => i.product_id === item.product_id)
+        const exists = get().items.some((i) => String(i.product_id) === String(item.product_id))
         if (!exists) {
           set((state) => ({
             items: [
@@ -33,13 +33,13 @@ export const useWishlistStore = create<WishlistStore>()(
 
       removeItem: (product_id) => {
         set((state) => ({
-          items: state.items.filter((i) => i.product_id !== product_id),
+          items: state.items.filter((i) => String(i.product_id) !== String(product_id)),
         }))
         toast.info('Removed from wishlist')
       },
 
       isWishlisted: (product_id) => {
-        return get().items.some((i) => i.product_id === product_id)
+        return get().items.some((i) => String(i.product_id) === String(product_id))
       },
 
       toggleWishlist: (item) => {

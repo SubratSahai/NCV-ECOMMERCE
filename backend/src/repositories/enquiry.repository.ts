@@ -17,15 +17,50 @@ export function createEnquiry(data: Partial<Enquiry>): Enquiry {
 export function findAllEnquiries(page: number, limit: number, type?: string) {
   const { offset } = parsePagination({ page, limit });
   const db = getDb();
+  const combinedCte = `
+    WITH combined_enquiries AS (
+      SELECT id, type, name, email, phone, company, product_id, message, status, created_at, updated_at
+      FROM enquiries
+      UNION ALL
+      SELECT
+        id,
+        'dealer' AS type,
+        contact_name AS name,
+        email,
+        phone,
+        business_name AS company,
+        NULL AS product_id,
+        ('Dealer Application — Address: ' || address || COALESCE(' | GST: ' || gst_number, '') || COALESCE(' | Annual Turnover: ' || annual_turnover, '') || COALESCE(' | Existing Brands: ' || existing_brands, '')) AS message,
+        CASE status WHEN 'pending' THEN 'new' WHEN 'approved' THEN 'quoted' ELSE 'closed' END AS status,
+        created_at,
+        updated_at
+      FROM dealer_applications
+    )
+  `;
   const whereClause = type ? 'WHERE type = ?' : '';
   const params: unknown[] = type ? [type] : [];
-  const data = db.prepare(`SELECT * FROM enquiries ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`).all(...params, limit, offset);
-  const total = (db.prepare(`SELECT COUNT(*) as cnt FROM enquiries ${whereClause}`).get(...params) as { cnt: number }).cnt;
+  const data = db.prepare(`${combinedCte} SELECT * FROM combined_enquiries ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`).all(...params, limit, offset);
+  const total = (db.prepare(`${combinedCte} SELECT COUNT(*) as cnt FROM combined_enquiries ${whereClause}`).get(...params) as { cnt: number }).cnt;
   return { data, total };
 }
 
 export function updateEnquiryStatus(id: string, status: string): void {
-  getDb().prepare("UPDATE enquiries SET status = ?, updated_at = datetime('now') WHERE id = ?").run(status, id);
+  const db = getDb();
+  const normalizedEnquiryStatus =
+    status === 'negotiation' ? 'in_progress' : status === 'won' ? 'closed' : status;
+  const res = db
+    .prepare("UPDATE enquiries SET status = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(normalizedEnquiryStatus, id);
+  if (res.changes === 0) {
+    const dealerStatus =
+      normalizedEnquiryStatus === 'quoted'
+        ? 'approved'
+        : normalizedEnquiryStatus === 'closed'
+        ? 'rejected'
+        : 'pending';
+    db.prepare("UPDATE dealer_applications SET status = ?, updated_at = datetime('now') WHERE id = ?")
+      .run(dealerStatus, id);
+  }
 }
 
 export function createDealerApplication(data: Record<string, unknown>) {

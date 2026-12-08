@@ -1,60 +1,13 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
-
-const applications = [
-  {
-    name: 'Home',
-    slug: 'home',
-    gradient: 'from-amber-700 via-orange-800 to-nvc-navy',
-  },
-  {
-    name: 'Offices',
-    slug: 'offices',
-    gradient: 'from-sky-700 via-blue-800 to-nvc-navy',
-  },
-  {
-    name: 'Retail Stores',
-    slug: 'retail-stores',
-    gradient: 'from-purple-700 via-indigo-800 to-nvc-navy',
-  },
-  {
-    name: 'Factories',
-    slug: 'factories',
-    gradient: 'from-slate-600 via-slate-800 to-nvc-navy',
-  },
-  {
-    name: 'Warehouses',
-    slug: 'warehouses',
-    gradient: 'from-zinc-600 via-stone-800 to-nvc-navy',
-  },
-  {
-    name: 'Workshops',
-    slug: 'workshops',
-    gradient: 'from-cyan-700 via-teal-800 to-nvc-navy',
-  },
-  {
-    name: 'Roads & Highways',
-    slug: 'roads-and-highways',
-    gradient: 'from-blue-700 via-slate-800 to-nvc-navy',
-  },
-  {
-    name: 'Hotels & Hospitality',
-    slug: 'hotels-and-hospitality',
-    gradient: 'from-rose-700 via-amber-900 to-nvc-navy',
-  },
-  {
-    name: 'Real Estate',
-    slug: 'real-estate',
-    gradient: 'from-indigo-700 via-blue-900 to-nvc-navy',
-  },
-  {
-    name: 'Outdoor & Garden',
-    slug: 'outdoor-and-garden',
-    gradient: 'from-emerald-700 via-green-900 to-nvc-navy',
-  },
-];
+import { useSiteSettings } from '@/lib/queries/settings';
 
 export default function ApplicationGrid() {
+  const { data } = useSiteSettings();
+  const applications = data.applications;
+
   return (
     <section className="py-14 px-4 bg-white" aria-labelledby="application-heading">
       <div className="max-w-7xl mx-auto">

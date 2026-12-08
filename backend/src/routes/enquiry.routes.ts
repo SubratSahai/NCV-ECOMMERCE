@@ -8,7 +8,10 @@ import { validateBody } from '../middleware/validate';
 const router = Router();
 
 const enquirySchema = z.object({
-  type: z.enum(['bulk_order', 'rfq', 'project', 'dealer', 'oem', 'sample', 'general']).optional(),
+  type: z
+    .enum(['bulk_order', 'rfq', 'project', 'dealer', 'dealer_application', 'oem', 'sample', 'general'])
+    .optional()
+    .transform((v) => (v === 'dealer_application' ? 'dealer' : v)),
   name: z.string().min(1),
   email: z.string().email(),
   phone: z.string().optional(),

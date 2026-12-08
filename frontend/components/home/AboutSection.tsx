@@ -1,5 +1,8 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowRight, Building2, Lightbulb, Gauge, MapPin } from 'lucide-react';
+import { useSiteSettings } from '@/lib/queries/settings';
 
 const milestones = [
   {
@@ -23,6 +26,9 @@ const milestones = [
 ];
 
 export default function AboutSection() {
+  const { data } = useSiteSettings();
+  const c = data.company_info;
+
   return (
     <section className="py-16 bg-gradient-to-b from-white to-[#F5F7FA] border-t border-gray-100">
       <div className="mx-auto max-w-screen-xl px-4">
@@ -31,28 +37,18 @@ export default function AboutSection() {
           <div className="lg:col-span-7 space-y-5 animate-fade-in-up">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B1F3A]/5 text-[#0B1F3A] text-xs font-semibold tracking-wide uppercase">
               <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" />
-              Pune, Maharashtra · Established 2013
+              Pune, Maharashtra · Established {c.established_year}
             </div>
 
             <h2 className="text-3xl md:text-4xl font-manrope font-bold text-[#0B1F3A] leading-tight">
-              About New Venture Corporation
+              {c.about_title}
             </h2>
             <p className="text-base font-semibold text-[#2563EB]">
-              Building Trust. Delivering Innovation.
+              {c.about_subtitle}
             </p>
 
-            <p className="text-gray-600 leading-relaxed text-[15px]">
-              Established in 2013, New Venture Corporation is a Pune-based enterprise specialising in
-              electrical metering solutions and LED lighting manufacturing. Beginning its journey in
-              the energy metering sector, NVC expanded into LED lighting manufacturing in 2018 through
-              its flagship brand, <strong className="text-[#0B1F3A]">LUCASTA LED LIGHTS</strong>.
-            </p>
-            <p className="text-gray-600 leading-relaxed text-[15px]">
-              Today, New Venture Corporation brings together a diverse range of electrical and
-              lighting solutions for residential, commercial, industrial and infrastructure
-              applications. With a focus on quality, innovation and customer satisfaction, we aim to
-              make reliable electrical solutions accessible to individuals, businesses and
-              professionals through a seamless online shopping experience.
+            <p className="text-gray-600 leading-relaxed text-[15px] whitespace-pre-line">
+              {c.about_story}
             </p>
 
             <div className="pt-2 flex flex-wrap gap-3">

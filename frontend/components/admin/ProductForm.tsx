@@ -22,8 +22,12 @@ export interface AdminProduct {
   mrp: number | null
   wattage: number | null
   warranty_months: number | null
+  application?: string | null
   primary_image?: string | null
   is_featured?: number
+  is_best_seller?: number
+  is_new?: number
+  is_trending?: number
 }
 
 export interface CategoryOption {
@@ -84,6 +88,11 @@ export function ProductForm({
   const [imageUrl, setImageUrl] = useState('/images/products/panel-conceal-alu.jpg')
   const [shortDesc, setShortDesc] = useState('')
   const [description, setDescription] = useState('')
+  const [application, setApplication] = useState('')
+  const [isFeatured, setIsFeatured] = useState(false)
+  const [isBestSeller, setIsBestSeller] = useState(false)
+  const [isNew, setIsNew] = useState(false)
+  const [isTrending, setIsTrending] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -100,6 +109,11 @@ export function ProductForm({
       setImageUrl(editingProduct.primary_image ?? '/images/products/panel-conceal-alu.jpg')
       setShortDesc(editingProduct.short_description ?? '')
       setDescription(editingProduct.description ?? '')
+      setApplication(editingProduct.application ?? '')
+      setIsFeatured(Boolean(editingProduct.is_featured))
+      setIsBestSeller(Boolean(editingProduct.is_best_seller))
+      setIsNew(Boolean(editingProduct.is_new))
+      setIsTrending(Boolean(editingProduct.is_trending))
     } else {
       setName('')
       setSku('')
@@ -111,6 +125,11 @@ export function ProductForm({
       setImageUrl('/images/products/panel-conceal-alu.jpg')
       setShortDesc('')
       setDescription('')
+      setApplication('')
+      setIsFeatured(false)
+      setIsBestSeller(false)
+      setIsNew(false)
+      setIsTrending(false)
     }
   }, [editingProduct, categories])
 
@@ -140,6 +159,11 @@ export function ProductForm({
         warranty_months: parsedWarranty,
         short_description: shortDesc.trim() || undefined,
         description: description.trim() || undefined,
+        application: application.trim() || undefined,
+        is_featured: isFeatured ? 1 : 0,
+        is_best_seller: isBestSeller ? 1 : 0,
+        is_new: isNew ? 1 : 0,
+        is_trending: isTrending ? 1 : 0,
         image_url: imageUrl.trim() || undefined,
       }
 
@@ -289,7 +313,7 @@ export function ProductForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <Label>Short Description</Label>
           <Input
@@ -306,6 +330,33 @@ export function ProductForm({
             placeholder="DLP inclusive of GST, warranty & delivery terms"
           />
         </div>
+        <div>
+          <Label>Applications (comma-separated)</Label>
+          <Input
+            value={application}
+            onChange={(e) => setApplication(e.target.value)}
+            placeholder="Home, Office, Warehouse, Outdoor"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-5 pt-1 text-sm">
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} className="rounded" />
+          <span className="font-medium text-nvc-navy">Featured</span>
+        </label>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={isBestSeller} onChange={(e) => setIsBestSeller(e.target.checked)} className="rounded" />
+          <span className="font-medium text-nvc-navy">Best Seller</span>
+        </label>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={isNew} onChange={(e) => setIsNew(e.target.checked)} className="rounded" />
+          <span className="font-medium text-nvc-navy">New Arrival</span>
+        </label>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={isTrending} onChange={(e) => setIsTrending(e.target.checked)} className="rounded" />
+          <span className="font-medium text-nvc-navy">Trending</span>
+        </label>
       </div>
 
       <div className="flex items-center gap-3 pt-1">

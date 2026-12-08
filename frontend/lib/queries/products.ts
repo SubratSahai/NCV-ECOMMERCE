@@ -73,10 +73,10 @@ export function useFeaturedProducts(tab: string) {
   return useQuery({
     queryKey: ['products', 'featured', tab],
     queryFn: async () => {
-      const { data } = await api.get<ApiResponse<ProductListItem[]>>(
+      const { data } = await api.get<ApiResponse<PaginatedResponse<ProductListItem>>>(
         `/products?${buildQueryString({ [tab]: true, limit: 8 })}`
       )
-      return data.data
+      return data.data?.data ?? []
     },
   })
 }

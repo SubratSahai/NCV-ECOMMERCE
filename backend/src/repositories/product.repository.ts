@@ -19,6 +19,11 @@ export interface ProductFilters {
   application?: string;
   applications?: string[];
   availability?: boolean;
+  isFeatured?: boolean;
+  isBestSeller?: boolean;
+  isNew?: boolean;
+  isTrending?: boolean;
+  specialOffers?: boolean;
   search?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
@@ -93,7 +98,22 @@ export function findProducts(filters: ProductFilters): { data: Product[]; total:
     params.push(`%${filters.application}%`);
   }
   if (filters.availability) {
-    conditions.push('i.quantity > i.reserved_quantity');
+    conditions.push('(COALESCE(i.quantity, 100) - COALESCE(i.reserved_quantity, 0)) > 0');
+  }
+  if (filters.isFeatured) {
+    conditions.push('p.is_featured = 1');
+  }
+  if (filters.isBestSeller) {
+    conditions.push('p.is_best_seller = 1');
+  }
+  if (filters.isNew) {
+    conditions.push('p.is_new = 1');
+  }
+  if (filters.isTrending) {
+    conditions.push('p.is_trending = 1');
+  }
+  if (filters.specialOffers) {
+    conditions.push('p.mrp IS NOT NULL AND p.price IS NOT NULL AND p.mrp > p.price');
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -112,7 +132,12 @@ export function findProducts(filters: ProductFilters): { data: Product[]; total:
     JOIN brands b ON b.id = p.brand_id
     JOIN categories c ON c.id = p.category_id
     LEFT JOIN categories parent_c ON parent_c.id = c.parent_id
-    LEFT JOIN inventory i ON i.product_id = p.id AND i.variant_id IS NULL
+    LEFT JOIN (
+      SELECT product_id, SUM(quantity) as quantity, SUM(reserved_quantity) as reserved_quantity
+      FROM inventory
+      WHERE variant_id IS NULL
+      GROUP BY product_id
+    ) i ON i.product_id = p.id
     ${where}
   `;
 
@@ -121,6 +146,11 @@ export function findProducts(filters: ProductFilters): { data: Product[]; total:
   const data = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug,
            c.name as category_name, c.slug as category_slug,
+           CASE
+             WHEN COALESCE(i.quantity, 100) - COALESCE(i.reserved_quantity, 0) <= 0 THEN 'out_of_stock'
+             WHEN COALESCE(i.quantity, 100) - COALESCE(i.reserved_quantity, 0) <= 10 THEN 'low_stock'
+             ELSE 'in_stock'
+           END as stock_status,
            (SELECT url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as primary_image
     ${baseQuery}
     ORDER BY ${sortCol} ${sortDir}
@@ -234,7 +264,7 @@ const ALLOWED_UPDATE_FIELDS = new Set([
   'brand_id', 'category_id', 'name', 'slug', 'sku', 'description', 'short_description',
   'price', 'mrp', 'placeholder_price', 'wattage', 'voltage', 'ip_rating', 'colour_temp',
   'lumens', 'beam_angle', 'application', 'material', 'certifications', 'warranty_months',
-  'is_active', 'is_featured', 'meta_title', 'meta_description',
+  'is_active', 'is_featured', 'is_best_seller', 'is_new', 'is_trending', 'meta_title', 'meta_description',
 ]);
 
 export function updateProduct(id: string, data: Partial<Product> & { image_url?: string }): Product | undefined {

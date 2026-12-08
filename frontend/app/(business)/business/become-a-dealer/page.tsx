@@ -21,11 +21,28 @@ export default function BecomeADealerPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    await api
-      .post('/enquiries', { type: 'dealer_application', ...form })
-      .catch(() => null)
-    setSubmitted(true)
-    toast.success('Dealer application submitted!')
+    try {
+      const composedMessage = [
+        form.city ? `City / Region: ${form.city}` : null,
+        form.gst_number ? `GSTIN: ${form.gst_number}` : null,
+        form.message ? `Details: ${form.message}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+
+      await api.post('/enquiries', {
+        type: 'dealer',
+        name: form.name,
+        company: form.company,
+        email: form.email,
+        phone: form.phone,
+        message: composedMessage || 'Dealer partnership enquiry',
+      })
+      setSubmitted(true)
+      toast.success('Dealer application submitted! Our team will reach out shortly.')
+    } catch {
+      toast.error('Failed to submit application. Please check all required fields.')
+    }
   }
 
   return (

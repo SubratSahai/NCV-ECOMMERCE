@@ -22,6 +22,7 @@ import {
   searchRouter,
   deliveryRouter,
   bannerRouter,
+  settingsRouter,
 } from './routes/misc.routes';
 
 const app = express();
@@ -53,6 +54,7 @@ app.use('/api/newsletter', newsletterRouter);
 app.use('/api/search', searchRouter);
 app.use('/api/delivery', deliveryRouter);
 app.use('/api/banners', bannerRouter);
+app.use('/api/settings', settingsRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

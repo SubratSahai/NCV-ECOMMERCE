@@ -25,6 +25,11 @@ export const metadata: Metadata = {
   },
   description:
     'Your Trusted Destination for Electrical & Lighting Solutions. Quality products, bulk orders, and B2B solutions from NVC — Pune.',
+  icons: {
+    icon: '/images/logo.jpg',
+    shortcut: '/images/logo.jpg',
+    apple: '/images/logo.jpg',
+  },
   keywords: [
     'LED lighting',
     'electrical solutions',

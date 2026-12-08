@@ -12,6 +12,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useSiteSettings } from '@/lib/queries/settings';
 
 const FOOTER_COLUMNS = [
   {
@@ -20,8 +21,6 @@ const FOOTER_COLUMNS = [
     links: [
       { label: 'About Us', href: '/about' },
       { label: 'Blog', href: '/blog' },
-      { label: 'Careers', href: '/careers' },
-      { label: 'Sitemap', href: '/sitemap' },
       { label: 'Contact', href: '/contact' },
     ],
   },
@@ -72,6 +71,8 @@ const SOCIAL_LINKS = [
 
 export default function Footer() {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const { data } = useSiteSettings();
+  const c = data.company_info;
 
   const toggleSection = (id: string) => {
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -107,7 +108,10 @@ export default function Footer() {
               </div>
             </Link>
             <p className="text-sm text-gray-300 leading-relaxed">
-              Powering Progress. Illuminating Possibilities.
+              {c.tagline}
+            </p>
+            <p className="text-xs text-gray-400">
+              {c.phone} &middot; {c.email}
             </p>
             <div className="flex items-center gap-3 pt-1">
               {SOCIAL_LINKS.map(({ label, href, icon: Icon }) => (
@@ -180,7 +184,7 @@ export default function Footer() {
       {/* Bottom Bar */}
       <div className="border-t border-white/10">
         <div className="mx-auto max-w-screen-xl px-4 py-4 text-center text-xs text-gray-400">
-          &copy; 2026 New Venture Corporation. All Rights Reserved. | Made in India 🇮🇳 | Powered by LUCASTA Technology
+          &copy; 2026 {c.company_name}. All Rights Reserved. | Made in India 🇮🇳 | Powered by {c.brand_name}
         </div>
       </div>
     </footer>

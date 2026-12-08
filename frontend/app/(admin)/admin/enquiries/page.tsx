@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import api from '@/lib/api'
@@ -29,6 +30,7 @@ const COLUMNS: Array<{ status: EnquiryStatus; label: string }> = [
 
 export default function AdminEnquiriesKanbanPage() {
   const qc = useQueryClient()
+  const [typeFilter, setTypeFilter] = useState<'all' | 'bulk_order' | 'dealer' | 'other'>('all')
 
   const { data: enquiries = [], isLoading } = useQuery<EnquiryRow[]>({
     queryKey: ['admin-enquiries'],
@@ -36,6 +38,13 @@ export default function AdminEnquiriesKanbanPage() {
       const { data } = await api.get('/enquiries', { params: { limit: 100 } })
       return data?.data?.data ?? data?.data ?? []
     },
+  })
+
+  const filteredEnquiries = enquiries.filter((e) => {
+    if (typeFilter === 'all') return true
+    if (typeFilter === 'bulk_order') return e.type === 'bulk_order'
+    if (typeFilter === 'dealer') return e.type === 'dealer'
+    return e.type !== 'bulk_order' && e.type !== 'dealer'
   })
 
   const updateStatusMutation = useMutation({
@@ -57,10 +66,45 @@ export default function AdminEnquiriesKanbanPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-manrope font-bold text-nvc-navy">
-          Enquiries &amp; Bulk Orders ({enquiries.length})
-        </h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-manrope font-bold text-nvc-navy">
+            Bulk Orders, Dealer Applications &amp; Enquiries ({filteredEnquiries.length})
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Track bulk order quotes, Become a Dealer applications, and customer enquiries.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { key: 'all', label: `All (${enquiries.length})` },
+            {
+              key: 'bulk_order',
+              label: `Bulk Orders (${enquiries.filter((e) => e.type === 'bulk_order').length})`,
+            },
+            {
+              key: 'dealer',
+              label: `Dealer Applications (${enquiries.filter((e) => e.type === 'dealer').length})`,
+            },
+            {
+              key: 'other',
+              label: `Other (${enquiries.filter((e) => e.type !== 'bulk_order' && e.type !== 'dealer').length})`,
+            },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setTypeFilter(tab.key as typeof typeFilter)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                typeFilter === tab.key
+                  ? 'bg-nvc-navy text-nvc-gold'
+                  : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {isLoading ? (
@@ -72,7 +116,7 @@ export default function AdminEnquiriesKanbanPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {COLUMNS.map((col) => {
-            const colCards = enquiries.filter((e) => normalizeColumn(e.status) === col.status)
+            const colCards = filteredEnquiries.filter((e) => normalizeColumn(e.status) === col.status)
             return (
               <div key={col.status} className="bg-white rounded-xl p-4 shadow-sm space-y-3">
                 <h2 className="font-manrope font-bold text-nvc-navy border-b pb-2 flex items-center justify-between">

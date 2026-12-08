@@ -37,4 +37,8 @@ deliveryRouter.get('/check', miscCtrl.checkPincode);
 export const bannerRouter = Router();
 bannerRouter.get('/', miscCtrl.getBanners);
 
+// Site Settings (Company, Contact, Policies, Applications)
+export const settingsRouter = Router();
+settingsRouter.get('/', miscCtrl.getSiteSettings);
+
 export default router;

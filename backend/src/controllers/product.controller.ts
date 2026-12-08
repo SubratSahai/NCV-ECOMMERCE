@@ -23,6 +23,7 @@ export function listProducts(req: Request, res: Response, next: NextFunction): v
     else if (sortParam === 'price_desc') { sortBy = 'price'; sortOrder = 'desc'; }
     else if (sortParam === 'wattage_asc') { sortBy = 'wattage'; sortOrder = 'asc'; }
     else if (sortParam === 'name_asc') { sortBy = 'name'; sortOrder = 'asc'; }
+    else if (sortParam === 'newest') { sortBy = 'created_at'; sortOrder = 'desc'; }
 
     const filters = {
       brand: req.query.brand as string | undefined,
@@ -36,6 +37,11 @@ export function listProducts(req: Request, res: Response, next: NextFunction): v
       colourTemps: colourList,
       applications: appList,
       availability: req.query.availability === 'true' || req.query.in_stock === 'true',
+      isFeatured: req.query.featured === 'true' || req.query.is_featured === 'true',
+      isBestSeller: req.query.best_sellers === 'true' || req.query.is_best_seller === 'true',
+      isNew: req.query.new_arrivals === 'true' || req.query.is_new === 'true',
+      isTrending: req.query.trending === 'true' || req.query.is_trending === 'true',
+      specialOffers: req.query.special_offers === 'true',
       sortBy,
       sortOrder,
       page: req.query.page ? Number(req.query.page) : 1,

@@ -3,6 +3,7 @@ import { runMigrations } from '../migrate';
 import { generateId, slugify } from '../../utils/helpers';
 import { hashPassword } from '../../utils/password';
 import { config } from '../../config';
+import { DEFAULT_SITE_SETTINGS } from '../../config/defaultSettings';
 import { CATALOG_PRODUCTS } from './catalogData';
 
 async function seed(): Promise<void> {
@@ -199,8 +200,12 @@ async function seed(): Promise<void> {
       insertSpec.run(generateId(), actualPid, spec.key, spec.value, i);
     });
 
+    db.prepare(`DELETE FROM inventory WHERE product_id = ? AND variant_id IS NULL`).run(actualPid);
     insertInventory.run(generateId(), actualPid);
   }
+
+  // Mark sample best_sellers, new arrivals, and trending products if none are set yet
+  db.prepare(`UPDATE products SET is_best_seller = 1, is_new = 1, is_trending = 1 WHERE is_featured = 1`).run();
 
   // --- Delivery Pincodes (sample) ---
   const pincodes = [
@@ -252,6 +257,16 @@ async function seed(): Promise<void> {
     for (const o of defaultOffers) {
       insertOffer.run(generateId(), o.title, o.image_url, o.link_url, o.sort_order, now);
     }
+  }
+
+  // --- Default Site Settings (Company, Contact, Policies, Applications) ---
+  const insertSetting = db.prepare(`
+    INSERT OR IGNORE INTO site_settings (key, value, updated_at)
+    VALUES (?, ?, ?)
+  `);
+  const settingsNow = new Date().toISOString();
+  for (const [key, val] of Object.entries(DEFAULT_SITE_SETTINGS)) {
+    insertSetting.run(key, JSON.stringify(val), settingsNow);
   }
 
   console.log(`[Seed] Upserted ${CATALOG_PRODUCTS.length} products`);
