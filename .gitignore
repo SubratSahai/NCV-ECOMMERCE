@@ -15,12 +15,14 @@ build/
 .env.test.local
 .env.production.local
 
-# Local SQLite database files
+# Local SQLite database files & runtime admin uploads
 backend/data/*.db
 backend/data/*.db-shm
 backend/data/*.db-wal
 *.sqlite
 *.sqlite3
+frontend/public/images/uploads/
+frontend/public/certificates/uploads/
 
 # Logs & caches
 npm-debug.log*
