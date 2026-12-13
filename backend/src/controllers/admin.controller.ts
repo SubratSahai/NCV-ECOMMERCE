@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { Request, Response, NextFunction } from 'express';
 import { getDb } from '../config/database';
 import { generateId, successResponse } from '../utils/helpers';
@@ -5,6 +7,10 @@ import { parsePagination } from '../utils/pagination';
 import * as userRepo from '../repositories/user.repository';
 import * as orderRepo from '../repositories/order.repository';
 import * as productRepo from '../repositories/product.repository';
+import * as authService from '../services/auth.service';
+import * as shiprocketService from '../services/shiprocket.service';
+import * as razorpayService from '../services/razorpay.service';
+import { AuthRequest } from '../middleware/auth';
 
 export function getDashboard(_req: Request, res: Response, next: NextFunction): void {
   try {
@@ -156,7 +162,7 @@ export function updateSiteSettings(req: Request, res: Response, next: NextFuncti
     const db = getDb();
     const now = new Date().toISOString();
     const body = req.body as Record<string, unknown>;
-    const allowedKeys = ['company_info', 'policies', 'applications'];
+    const allowedKeys = ['company_info', 'policies', 'applications', 'certificates'];
     const upsert = db.prepare(`
       INSERT INTO site_settings (key, value, updated_at)
       VALUES (?, ?, ?)
@@ -227,5 +233,147 @@ export function deletePincode(req: Request, res: Response, next: NextFunction): 
   try {
     getDb().prepare('DELETE FROM delivery_pincodes WHERE id = ?').run(req.params.id);
     res.json(successResponse(null, 'Delivery PIN deleted'));
+  } catch (err) { next(err); }
+}
+
+export function getMyAdminAccount(req: AuthRequest, res: Response, next: NextFunction): void {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Unauthorized' });
+      return;
+    }
+    const user = userRepo.findUserById(req.user.id);
+    if (!user) {
+      res.status(404).json({ success: false, message: 'Admin user not found' });
+      return;
+    }
+    const { password_hash: _, ...safeUser } = user as unknown as Record<string, unknown>;
+    res.json(successResponse(safeUser));
+  } catch (err) { next(err); }
+}
+
+export function uploadAdminImage(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const { filename, data_url } = req.body as { filename?: string; data_url?: string };
+    if (!data_url || typeof data_url !== 'string') {
+      res.status(400).json({ success: false, message: 'Image data_url is required' });
+      return;
+    }
+
+    const cleaned = data_url.trim().replace(/\s+/g, '');
+    const match = /^data:(?:image\/(png|jpeg|jpg|webp|gif)|application\/(pdf));base64,([A-Za-z0-9+/=]+)$/i.exec(cleaned);
+    if (!match) {
+      res.status(400).json({ success: false, message: 'Only PNG, JPG, WEBP, GIF, or PDF files are supported' });
+      return;
+    }
+
+    const rawType = (match[1] || match[2]).toLowerCase();
+    const ext = rawType === 'jpeg' ? 'jpg' : rawType;
+    const isPdf = ext === 'pdf';
+    const baseName = String(filename || (isPdf ? 'certificate' : 'image'))
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48) || 'upload';
+
+    const subDir = isPdf ? 'certificates/uploads' : 'images/uploads';
+    const uploadsDir = path.resolve(__dirname, '../../../frontend/public', subDir);
+    fs.mkdirSync(uploadsDir, { recursive: true });
+
+    const finalName = `${baseName}-${Date.now()}.${ext}`;
+    const destPath = path.join(uploadsDir, finalName);
+    const buffer = Buffer.from(match[3], 'base64');
+    fs.writeFileSync(destPath, buffer);
+
+    res.status(201).json(
+      successResponse(
+        { url: `/${subDir}/${finalName}`, file_type: isPdf ? 'pdf' : 'image' },
+        isPdf ? 'PDF uploaded' : 'Image uploaded'
+      )
+    );
+  } catch (err) { next(err); }
+}
+
+export async function updateMyAdminCredentials(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Unauthorized' });
+      return;
+    }
+    const result = await authService.updateAdminCredentials(req.user.id, req.body);
+    res.json(successResponse(result, 'Admin ID & password updated'));
+  } catch (err) { next(err); }
+}
+
+export async function getIntegrationsStatus(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const rzp = razorpayService.getRazorpayPublicConfig();
+    let shiprocketConnected = false;
+    let pickupLocations: shiprocketService.ShiprocketPickupAddress[] = [];
+    let shiprocketError: string | null = null;
+
+    if (shiprocketService.isShiprocketConfigured()) {
+      try {
+        pickupLocations = await shiprocketService.getPickupLocations();
+        shiprocketConnected = true;
+      } catch (e) {
+        shiprocketError = (e as Error).message;
+      }
+    }
+
+    res.json(
+      successResponse({
+        razorpay: rzp,
+        shiprocket: {
+          configured: shiprocketService.isShiprocketConfigured(),
+          connected: shiprocketConnected,
+          pickup_locations: pickupLocations,
+          error: shiprocketError,
+        },
+      })
+    );
+  } catch (err) { next(err); }
+}
+
+export async function createShiprocketShipment(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const shipment = await shiprocketService.createShiprocketOrder(req.params.id);
+    res.status(201).json(successResponse(shipment, 'Order pushed to Shiprocket'));
+  } catch (err) { next(err); }
+}
+
+export async function assignShiprocketAwb(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const courierId = req.body?.courier_id ? Number(req.body.courier_id) : undefined;
+    const shipment = await shiprocketService.assignAwbForOrder(req.params.id, courierId);
+    res.json(successResponse(shipment, 'AWB assigned and order marked shipped'));
+  } catch (err) { next(err); }
+}
+
+export async function trackAdminOrderShipment(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const data = await shiprocketService.trackOrderShipment(req.params.id);
+    res.json(successResponse(data));
   } catch (err) { next(err); }
 }

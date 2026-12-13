@@ -36,3 +36,38 @@ export function findAllUsers(page: number, limit: number) {
   const total = (getDb().prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number }).cnt;
   return { data, total };
 }
+
+export function hasUserWithRole(roleId: string): boolean {
+  const row = getDb().prepare('SELECT id FROM users WHERE role_id = ? LIMIT 1').get(roleId) as { id: string } | undefined;
+  return Boolean(row);
+}
+
+export function updateUserCredentials(
+  userId: string,
+  data: { email?: string; password_hash?: string; name?: string }
+): User | undefined {
+  const db = getDb();
+  const sets: string[] = [];
+  const params: unknown[] = [];
+
+  if (data.email !== undefined) {
+    sets.push('email = ?');
+    params.push(data.email);
+  }
+  if (data.password_hash !== undefined) {
+    sets.push('password_hash = ?');
+    params.push(data.password_hash);
+  }
+  if (data.name !== undefined) {
+    sets.push('name = ?');
+    params.push(data.name);
+  }
+
+  if (sets.length > 0) {
+    sets.push("updated_at = datetime('now')");
+    params.push(userId);
+    db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+  }
+
+  return findUserById(userId);
+}

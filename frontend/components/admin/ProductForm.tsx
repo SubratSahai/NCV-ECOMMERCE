@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
+import { Upload } from 'lucide-react'
 import api from '@/lib/api'
+import { uploadAdminImageFile } from '@/lib/upload'
 import { slugify } from '@/lib/utils'
 
 export interface AdminProduct {
@@ -94,6 +96,7 @@ export function ProductForm({
   const [isNew, setIsNew] = useState(false)
   const [isTrending, setIsTrending] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
 
   useEffect(() => {
     if (editingProduct) {
@@ -285,9 +288,9 @@ export function ProductForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-        <div>
-          <Label>Choose Uploaded Product Image</Label>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <div className="md:col-span-4">
+          <Label>Choose Built-in Product Image</Label>
           <select
             value={UPLOADED_IMAGES.some((i) => i.value === imageUrl) ? imageUrl : ''}
             onChange={(e) => {
@@ -295,7 +298,7 @@ export function ProductForm({
             }}
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="">-- Select from uploaded images or enter URL --</option>
+            <option value="">-- Select from gallery or upload --</option>
             {UPLOADED_IMAGES.map((img) => (
               <option key={img.value} value={img.value}>
                 {img.label}
@@ -303,13 +306,48 @@ export function ProductForm({
             ))}
           </select>
         </div>
-        <div>
+        <div className="md:col-span-5">
           <Label>Or Image URL</Label>
           <Input
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
             placeholder="/images/products/panel-conceal-alu.jpg"
           />
+        </div>
+        <div className="md:col-span-3 flex items-center gap-3">
+          {imageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={imageUrl}
+              alt="Product preview"
+              className="w-10 h-10 rounded-md object-cover border border-gray-200 shrink-0"
+            />
+          )}
+          <label className="flex-1 inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-md bg-nvc-navy text-white text-xs font-semibold cursor-pointer hover:bg-[#16335b] transition-colors">
+            <Upload className="w-3.5 h-3.5 text-nvc-gold" />
+            <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              disabled={uploadingImage}
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                setUploadingImage(true)
+                try {
+                  const url = await uploadAdminImageFile(file)
+                  setImageUrl(url)
+                  toast.success('Photo uploaded! Click Update/Add Product to save.')
+                } catch (err: unknown) {
+                  toast.error((err as Error)?.message || 'Image upload failed')
+                } finally {
+                  setUploadingImage(false)
+                }
+              }}
+              className="hidden"
+            />
+          </label>
         </div>
       </div>
 

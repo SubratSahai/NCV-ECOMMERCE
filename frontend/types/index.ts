@@ -138,6 +138,11 @@ export interface Order {
   total: number
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded'
   payment_method: string | null
+  payment_transaction_id?: string | null
+  awb_code?: string | null
+  courier_name?: string | null
+  tracking_url?: string | null
+  shipment_status?: string | null
   created_at: string
   updated_at: string
 }

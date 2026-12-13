@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useCartStore } from '@/lib/store/cartStore'
 import { useAuthStore } from '@/lib/store/authStore'
@@ -12,8 +12,11 @@ import { PaymentSection } from '@/components/checkout/PaymentSection'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { CheckCircle2, ShoppingBag } from 'lucide-react'
+import { CheckCircle2, ShoppingBag, Truck } from 'lucide-react'
 import { toast } from 'sonner'
+import api from '@/lib/api'
+import { formatINR } from '@/lib/utils'
+import { runRazorpayCheckoutForOrder } from '@/lib/razorpay'
 import type { Address } from '@/types'
 
 export function CheckoutClient() {
@@ -33,7 +36,48 @@ export function CheckoutClient() {
     companyName: '',
   })
   const [orderNumber, setOrderNumber] = useState('')
+  const [pendingOrder, setPendingOrder] = useState<{ id: string; order_number: string } | null>(null)
+  const [paymentRef, setPaymentRef] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [paymentConfig, setPaymentConfig] = useState<{
+    razorpay_enabled: boolean
+    mode?: 'test' | 'live'
+  }>({ razorpay_enabled: false })
+  const [serviceability, setServiceability] = useState<{
+    serviceable?: boolean
+    estimated_days?: number | null
+    lowest_rate?: number | null
+    recommended_courier?: { courier_name?: string } | null
+  } | null>(null)
+
+  const subtotal = +items
+    .reduce((sum, item) => sum + Number(item.price ?? 0) * item.quantity, 0)
+    .toFixed(2)
+  const shippingFee = subtotal <= 0 || subtotal >= 50000 ? 0 : 100
+  const grandTotal = subtotal <= 0 ? 0 : +(subtotal + shippingFee).toFixed(2)
+
+  useEffect(() => {
+    api
+      .get('/payments/config')
+      .then((res) => {
+        if (res.data?.data) setPaymentConfig(res.data.data)
+      })
+      .catch(() => null)
+  }, [])
+
+  useEffect(() => {
+    const pin = shippingAddress?.pincode?.trim()
+    if (!pin || !/^\d{6}$/.test(pin)) {
+      setServiceability(null)
+      return
+    }
+    api
+      .get('/delivery/serviceability', { params: { pincode: pin } })
+      .then((res) => {
+        if (res.data?.data) setServiceability(res.data.data)
+      })
+      .catch(() => null)
+  }, [shippingAddress?.pincode])
 
   if (items.length === 0 && step < 5) {
     return (
@@ -59,7 +103,7 @@ export function CheckoutClient() {
     setStep(2)
   }
 
-  const handleCompleteOrder = async (method: string) => {
+  const handleCompleteOrder = async (method: 'razorpay' | 'quote_request') => {
     if (!isAuthenticated) {
       toast.error('Please sign in to place your order so it appears in My Orders')
       return
@@ -71,39 +115,80 @@ export function CheckoutClient() {
     }
     setIsSubmitting(true)
     try {
-      const order = await placeOrder.mutateAsync({
-        shipping_address: {
-          full_name: shippingAddress.full_name || contact.name || 'Customer',
-          phone: shippingAddress.phone || contact.phone,
-          address_line1: shippingAddress.line1,
-          address_line2: shippingAddress.line2 || undefined,
-          city: shippingAddress.city,
-          state: shippingAddress.state,
-          pincode: shippingAddress.pincode,
-        },
-        items: items.map((item) => ({
-          product_id: String(item.product_id),
-          variant_id: item.variant_id ? String(item.variant_id) : undefined,
-          product_name: item.product_name,
-          sku: item.sku,
-          quantity: item.quantity,
-          unit_price: item.price ?? null,
-        })),
-        notes: [
-          `Payment Method: ${method}`,
-          coupon_code ? `Coupon: ${coupon_code}` : null,
-          gstData.requiresGst ? `GSTIN: ${gstData.gstNumber} (${gstData.companyName})` : null,
-        ]
-          .filter(Boolean)
-          .join(' | '),
-      })
-      setOrderNumber(order.order_number)
+      let activeOrderId = pendingOrder?.id
+      let activeOrderNumber = pendingOrder?.order_number
+
+      if (!activeOrderId) {
+        const order = await placeOrder.mutateAsync({
+          shipping_address: {
+            full_name: shippingAddress.full_name || contact.name || 'Customer',
+            phone: shippingAddress.phone || contact.phone,
+            address_line1: shippingAddress.line1,
+            address_line2: shippingAddress.line2 || undefined,
+            city: shippingAddress.city,
+            state: shippingAddress.state,
+            pincode: shippingAddress.pincode,
+          },
+          items: items.map((item) => ({
+            product_id: String(item.product_id),
+            variant_id: item.variant_id ? String(item.variant_id) : undefined,
+            product_name: item.product_name,
+            sku: item.sku,
+            quantity: item.quantity,
+            unit_price: item.price ?? null,
+          })),
+          notes: [
+            `Payment Method: ${method}`,
+            coupon_code ? `Coupon: ${coupon_code}` : null,
+            gstData.requiresGst ? `GSTIN: ${gstData.gstNumber} (${gstData.companyName})` : null,
+          ]
+            .filter(Boolean)
+            .join(' | '),
+        })
+        activeOrderId = String(order.id)
+        activeOrderNumber = order.order_number
+        setPendingOrder({ id: activeOrderId, order_number: activeOrderNumber })
+      }
+
+      if (method === 'razorpay' && grandTotal > 0) {
+        try {
+          const { paymentId } = await runRazorpayCheckoutForOrder({
+            orderId: activeOrderId,
+            orderNumber: activeOrderNumber!,
+            prefill: {
+              name: shippingAddress.full_name || contact.name,
+              email: contact.email,
+              contact: shippingAddress.phone || contact.phone,
+            },
+            onDismiss: () => {
+              toast.warning(
+                `Order ${activeOrderNumber} saved as pending payment. Click Pay again or retry from My Orders anytime.`
+              )
+            },
+          })
+          setPaymentRef(paymentId)
+          setOrderNumber(activeOrderNumber!)
+          setPendingOrder(null)
+          clearCart()
+          setStep(5)
+          toast.success('Payment verified & order confirmed!')
+        } catch (err: unknown) {
+          if ((err as Error)?.message !== 'PAYMENT_DISMISSED') {
+            throw err
+          }
+        }
+        return
+      }
+
+      setOrderNumber(activeOrderNumber!)
+      setPendingOrder(null)
       clearCart()
       setStep(5)
       toast.success('Order placed successfully!')
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err as Error)?.message ||
         'Failed to place order. Please try again.'
       toast.error(msg)
     } finally {
@@ -140,8 +225,15 @@ export function CheckoutClient() {
             <p className="text-gray-600">
               Reference Number: <strong className="text-nvc-navy">{orderNumber}</strong>
             </p>
+            {paymentRef && (
+              <p className="text-sm text-emerald-700 font-medium">
+                Razorpay Transaction ID: <span className="font-mono">{paymentRef}</span>
+              </p>
+            )}
             <p className="text-sm text-gray-500">
-              Our sales &amp; fulfillment team has received your order details and will send a formal confirmation &amp; quote to <strong>{contact.email}</strong>.
+              {paymentRef
+                ? `Your online payment has been verified and confirmation has been sent to ${contact.email}. Dispatch tracking will appear in My Orders once shipped.`
+                : `Our sales & fulfillment team has received your order details and will send a formal confirmation & quote to ${contact.email}.`}
             </p>
             <div className="flex justify-center gap-4 pt-4">
               <Button variant="outline" asChild>
@@ -205,6 +297,8 @@ export function CheckoutClient() {
                   </h2>
                   <AddressForm
                     defaultValues={shippingAddress ?? undefined}
+                    contactName={contact.name}
+                    contactPhone={contact.phone}
                     onSubmit={(addr) => {
                       setShippingAddress(addr)
                       setStep(3)
@@ -245,6 +339,10 @@ export function CheckoutClient() {
                     onBack={() => setStep(3)}
                     onComplete={handleCompleteOrder}
                     isSubmitting={isSubmitting}
+                    canPayOnline={grandTotal > 0}
+                    totalAmount={grandTotal}
+                    razorpayEnabled={paymentConfig.razorpay_enabled}
+                    razorpayMode={paymentConfig.mode}
                   />
                 </div>
               )}
@@ -265,7 +363,9 @@ export function CheckoutClient() {
                       <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
                     </div>
                     <span className="text-nvc-blue font-medium whitespace-nowrap">
-                      Price on Request
+                      {item.price && item.price > 0
+                        ? formatINR(item.price * item.quantity)
+                        : 'Price on Request'}
                     </span>
                   </div>
                 ))}
@@ -275,14 +375,38 @@ export function CheckoutClient() {
                   Coupon applied: {coupon_code}
                 </div>
               )}
+              {serviceability?.serviceable && (
+                <div className="mt-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+                  <Truck className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    Shiprocket Delivery to {shippingAddress?.pincode}:{' '}
+                    {serviceability.estimated_days
+                      ? `Est. ${serviceability.estimated_days} days`
+                      : 'Serviceable'}
+                    {serviceability.recommended_courier?.courier_name
+                      ? ` via ${serviceability.recommended_courier.courier_name}`
+                      : ''}
+                  </span>
+                </div>
+              )}
               <div className="border-t mt-4 pt-4 space-y-2 text-sm">
+                <div className="flex justify-between text-gray-600">
+                  <span>Subtotal (incl. GST)</span>
+                  <span>{subtotal > 0 ? formatINR(subtotal) : 'Quote Based'}</span>
+                </div>
+                {subtotal > 0 && (
+                  <div className="flex justify-between text-gray-600">
+                    <span>Shipping</span>
+                    <span>{shippingFee === 0 ? 'Free' : formatINR(shippingFee)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-gray-600">
                   <span>GST Invoice</span>
                   <span>{gstData.requiresGst ? gstData.gstNumber : 'Standard'}</span>
                 </div>
                 <div className="flex justify-between font-bold text-nvc-navy text-base pt-2 border-t">
-                  <span>Estimated Total</span>
-                  <span>Price on Request</span>
+                  <span>Total Payable</span>
+                  <span>{grandTotal > 0 ? formatINR(grandTotal) : 'Price on Request'}</span>
                 </div>
               </div>
             </div>

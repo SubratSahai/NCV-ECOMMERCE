@@ -3,12 +3,13 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import api from '@/lib/api'
+import { uploadAdminImageFile } from '@/lib/upload'
 
 interface BannerRow {
   id: string
@@ -27,6 +28,7 @@ export function BannerManager() {
   const [imageUrl, setImageUrl] = useState('/images/products/panel-conceal-alu.jpg')
   const [linkUrl, setLinkUrl] = useState('/search')
   const [position, setPosition] = useState('home_offer')
+  const [uploadingImage, setUploadingImage] = useState(false)
 
   const { data: banners = [] } = useQuery<BannerRow[]>({
     queryKey: ['admin-banners'],
@@ -138,12 +140,39 @@ export function BannerManager() {
             </select>
           </div>
           <div>
-            <Label>Image URL</Label>
-            <Input
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="/images/products/panel-conceal-alu.jpg"
-            />
+            <Label>Image URL or Upload Photo</Label>
+            <div className="flex gap-2 mt-1">
+              <Input
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="/images/products/panel-conceal-alu.jpg"
+              />
+              <label className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-md bg-nvc-navy text-white text-xs font-semibold cursor-pointer hover:bg-[#16335b] shrink-0">
+                <Upload className="w-3.5 h-3.5 text-nvc-gold" />
+                <span>{uploadingImage ? '...' : 'Upload'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  disabled={uploadingImage}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!file) return
+                    setUploadingImage(true)
+                    try {
+                      const url = await uploadAdminImageFile(file)
+                      setImageUrl(url)
+                      toast.success('Image uploaded! Click Add/Update Offer to save.')
+                    } catch (err: unknown) {
+                      toast.error((err as Error)?.message || 'Image upload failed')
+                    } finally {
+                      setUploadingImage(false)
+                    }
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
           <div>
             <Label>Link URL</Label>

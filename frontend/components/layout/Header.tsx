@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { LocateFixed } from 'lucide-react';
 
 const NAV_ITEMS = [
+  { label: 'About Us', href: '/about' },
   { label: 'All Products', href: '/search' },
   { label: 'LED Lighting', href: '/c/led-lighting' },
   { label: 'Panel Lights', href: '/c/led-panel-lights' },
@@ -153,7 +154,7 @@ export default function Header() {
       >
         {/* Level 2 — Logo / Search / Actions (fixed h-[72px] prevents scroll bounce & keeps bigger brand logo prominent) */}
         <div className="mx-auto max-w-screen-xl px-4 flex items-center gap-4 h-[72px]">
-          {/* Logo + Uploaded Wordmark */}
+          {/* Logo + Transparent Wordmark */}
           <Link href="/" className="flex items-center gap-3 shrink-0 mr-2 group active:scale-95 transition-transform duration-150">
             <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-[#D4AF37]/80 shadow-sm group-hover:scale-105 transition-transform duration-200 shrink-0">
               <Image
@@ -165,12 +166,12 @@ export default function Header() {
                 priority
               />
             </div>
-            <div className="relative h-11 w-40 sm:w-44 shrink-0">
+            <div className="relative h-10 w-40 sm:w-44 shrink-0">
               <Image
-                src="/images/lucasta-wordmark.jpg"
+                src="/images/lucasta-wordmark.png"
                 alt="LUCASTA LED LIGHTS"
                 fill
-                className="object-contain object-left mix-blend-multiply"
+                className="object-contain object-left"
                 sizes="176px"
                 priority
               />

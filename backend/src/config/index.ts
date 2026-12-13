@@ -16,4 +16,10 @@ export const config = {
   rateLimitMax: parseInt(process.env.RATE_LIMIT_MAX || '100', 10),
   adminEmail: process.env.ADMIN_EMAIL || 'admin@nvc.com',
   adminPassword: process.env.ADMIN_PASSWORD || 'Admin@123456',
+  razorpayKeyId: (process.env.RAZORPAY_KEY_ID || '').trim(),
+  razorpayKeySecret: (process.env.RAZORPAY_KEY_SECRET || '').trim(),
+  razorpayWebhookSecret: (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim(),
+  shiprocketEmail: (process.env.SHIPROCKET_EMAIL || '').trim(),
+  shiprocketPassword: (process.env.SHIPROCKET_PASSWORD || '').trim(),
+  shiprocketPickupLocation: (process.env.SHIPROCKET_PICKUP_LOCATION || '').trim(),
 };

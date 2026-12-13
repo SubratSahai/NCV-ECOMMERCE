@@ -36,7 +36,10 @@ function splitSqlStatements(sql: string): string[] {
 
 export function runMigrations(): void {
   const db = getDb();
-  const migrationsDir = path.join(__dirname, 'migrations');
+  let migrationsDir = path.join(__dirname, 'migrations');
+  if (!fs.existsSync(migrationsDir)) {
+    migrationsDir = path.resolve(__dirname, '../../src/database/migrations');
+  }
   const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
 
   // Track applied migrations
@@ -69,4 +72,8 @@ export function runMigrations(): void {
       console.log(`[Migration] Applied: ${file}`);
     }
   }
+}
+
+if (require.main === module) {
+  runMigrations();
 }

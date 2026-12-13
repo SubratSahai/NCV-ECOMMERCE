@@ -15,6 +15,7 @@ import orderRoutes from './routes/order.routes';
 import customerRoutes from './routes/customer.routes';
 import enquiryRoutes from './routes/enquiry.routes';
 import adminRoutes from './routes/admin.routes';
+import paymentRoutes from './routes/payment.routes';
 import {
   blogRouter,
   supportRouter,
@@ -31,7 +32,7 @@ app.use(helmet());
 app.use(corsMiddleware);
 app.use(compression());
 app.use(morgan('dev'));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use('/api', rateLimiter);
 
@@ -48,6 +49,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/enquiries', enquiryRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use('/api/blog', blogRouter);
 app.use('/api/support', supportRouter);
 app.use('/api/newsletter', newsletterRouter);

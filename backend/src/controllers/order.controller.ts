@@ -1,6 +1,7 @@
-import { Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import * as orderService from '../services/order.service';
 import * as orderRepo from '../repositories/order.repository';
+import * as shiprocketService from '../services/shiprocket.service';
 import { AuthRequest } from '../middleware/auth';
 import { successResponse } from '../utils/helpers';
 import { parsePagination } from '../utils/pagination';
@@ -57,5 +58,53 @@ export function adminListOrders(req: AuthRequest, res: Response, next: NextFunct
     const { page, limit } = parsePagination(req.query as Record<string, unknown>);
     const status = req.query.status as string | undefined;
     res.json(successResponse(orderRepo.findAllOrders(page, limit, status)));
+  } catch (err) { next(err); }
+}
+
+export async function getMyOrderTracking(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) { res.status(401).json({ success: false, message: 'Auth required' }); return; }
+    const order = orderService.getOrderDetail(req.params.id, req.user.id);
+    const track = await shiprocketService.trackOrderShipment(order.id);
+    res.json(successResponse({ order_number: order.order_number, status: order.status, ...track }));
+  } catch (err) { next(err); }
+}
+
+export async function trackPublicOrder(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const orderNumber = String(req.query.order_number || '').trim();
+    const phone = String(req.query.phone || '').trim();
+    if (!orderNumber || !phone) {
+      res.status(400).json({ success: false, message: 'Order number and registered mobile are required' });
+      return;
+    }
+    const order = orderRepo.findOrderByNumberAndPhone(orderNumber, phone);
+    if (!order) {
+      res.status(404).json({ success: false, message: 'Order not found for those details' });
+      return;
+    }
+    const liveTrack = await shiprocketService.trackOrderShipment(String(order.id));
+    res.json(
+      successResponse({
+        order_number: order.order_number,
+        status: order.status,
+        payment_status: order.payment_status,
+        total: order.total,
+        city: order.city,
+        state: order.state,
+        pincode: order.pincode,
+        created_at: order.created_at,
+        shipment: liveTrack.shipment,
+        tracking: liveTrack.tracking,
+      })
+    );
   } catch (err) { next(err); }
 }

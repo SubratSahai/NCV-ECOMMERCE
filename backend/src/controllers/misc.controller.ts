@@ -3,6 +3,7 @@ import { getDb } from '../config/database';
 import { successResponse, generateId } from '../utils/helpers';
 import { parsePagination } from '../utils/pagination';
 import { DEFAULT_SITE_SETTINGS } from '../config/defaultSettings';
+import * as shiprocketService from '../services/shiprocket.service';
 
 // Blog
 export function listPosts(req: Request, res: Response, next: NextFunction): void {
@@ -67,14 +68,86 @@ export function checkPincode(req: Request, res: Response, next: NextFunction): v
   } catch (err) { next(err); }
 }
 
+export async function checkDeliveryServiceability(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const pincode = String(req.query.pincode || '').trim();
+    if (!/^\d{6}$/.test(pincode)) {
+      res.status(400).json({ success: false, message: 'Valid 6-digit PIN code is required' });
+      return;
+    }
+    const weight = req.query.weight ? Number(req.query.weight) : 0.5;
+    const localPin = getDb()
+      .prepare('SELECT * FROM delivery_pincodes WHERE pincode = ? AND is_serviceable = 1')
+      .get(pincode) as Record<string, unknown> | undefined;
+
+    if (!shiprocketService.isShiprocketConfigured()) {
+      res.json(
+        successResponse({
+          serviceable: Boolean(localPin),
+          pincode,
+          source: 'local',
+          local: localPin ?? null,
+          shiprocket: null,
+        })
+      );
+      return;
+    }
+
+    try {
+      const sr = await shiprocketService.checkServiceability({
+        deliveryPincode: pincode,
+        weightKg: weight,
+        cod: false,
+      });
+      res.json(
+        successResponse({
+          serviceable: sr.serviceable || Boolean(localPin),
+          pincode,
+          source: 'shiprocket',
+          estimated_days: sr.estimated_days ?? (localPin?.estimated_days as number | undefined) ?? null,
+          lowest_rate: sr.lowest_rate,
+          recommended_courier: sr.recommended_courier,
+          couriers: sr.couriers,
+          local: localPin ?? null,
+        })
+      );
+    } catch {
+      res.json(
+        successResponse({
+          serviceable: Boolean(localPin),
+          pincode,
+          source: 'local_fallback',
+          estimated_days: (localPin?.estimated_days as number | undefined) ?? null,
+          local: localPin ?? null,
+          couriers: [],
+        })
+      );
+    }
+  } catch (err) { next(err); }
+}
+
 // Public Site Settings (Company, Contact, Policies, Applications)
 export function getSiteSettings(_req: Request, res: Response, next: NextFunction): void {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const rows = getDb().prepare('SELECT key, value FROM site_settings').all() as Array<{ key: string; value: string }>;
     const result: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
     for (const row of rows) {
       try {
-        result[row.key] = JSON.parse(row.value);
+        const parsed = JSON.parse(row.value);
+        if (row.key === 'applications' && Array.isArray(parsed)) {
+          result[row.key] = parsed.map((item: Record<string, unknown>) => {
+            if (item.image_url !== undefined) return item;
+            const def = DEFAULT_SITE_SETTINGS.applications.find((d) => d.slug === item.slug);
+            return { ...item, image_url: def?.image_url ?? '' };
+          });
+        } else {
+          result[row.key] = parsed;
+        }
       } catch {
         result[row.key] = row.value;
       }

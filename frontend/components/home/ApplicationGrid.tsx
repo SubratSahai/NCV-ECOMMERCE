@@ -32,12 +32,22 @@ export default function ApplicationGrid() {
               href={`/solutions/${app.slug}`}
               className="group relative overflow-hidden rounded-xl aspect-[3/4] flex items-end p-4 shadow-sm hover:shadow-xl transition-all duration-300"
             >
-              {/* Lifestyle image placeholder gradient */}
+              {/* Fallback gradient background */}
               <div
                 className={`absolute inset-0 bg-gradient-to-br ${app.gradient} transition-transform duration-500 group-hover:scale-105`}
               />
+              {/* Admin-configured application photo */}
+              {app.image_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={app.image_url}
+                  alt={app.name}
+                  loading="lazy"
+                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                />
+              )}
               {/* Bottom dark gradient overlay for legibility */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" />
 
               <div className="relative z-10 flex items-center justify-between w-full gap-2">
                 <span className="font-manrope font-bold text-white text-sm md:text-base leading-snug">

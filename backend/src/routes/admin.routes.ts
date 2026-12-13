@@ -35,5 +35,39 @@ router.post('/pincodes', validateBody(z.object({
 })), adminCtrl.createPincode);
 router.put('/pincodes/:id', adminCtrl.updatePincode);
 router.delete('/pincodes/:id', adminCtrl.deletePincode);
+router.get('/credentials', adminCtrl.getMyAdminAccount);
+router.post('/upload-image', validateBody(z.object({
+  filename: z.string().optional(),
+  data_url: z.string().min(20),
+})), adminCtrl.uploadAdminImage);
+router.post('/upload-file', validateBody(z.object({
+  filename: z.string().optional(),
+  data_url: z.string().min(20),
+})), adminCtrl.uploadAdminImage);
+router.put(
+  '/credentials',
+  validateBody(
+    z
+      .object({
+        current_password: z.string().min(1, 'Current password is required'),
+        new_email: z.string().email('Enter a valid email ID').optional(),
+        new_password: z
+          .string()
+          .min(8, 'New password must be at least 8 characters')
+          .optional()
+          .or(z.literal('')),
+        name: z.string().min(1).optional(),
+      })
+      .refine(
+        (d) => Boolean(d.new_email || (d.new_password && d.new_password.length >= 8) || d.name),
+        { message: 'Provide a new email, new password (min 8 chars), or display name' }
+      )
+  ),
+  adminCtrl.updateMyAdminCredentials
+);
+router.get('/integrations/status', adminCtrl.getIntegrationsStatus);
+router.post('/orders/:id/shiprocket', adminCtrl.createShiprocketShipment);
+router.post('/orders/:id/shiprocket/awb', adminCtrl.assignShiprocketAwb);
+router.get('/orders/:id/shiprocket/track', adminCtrl.trackAdminOrderShipment);
 
 export default router;

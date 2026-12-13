@@ -74,6 +74,51 @@ export async function loginAdmin(email: string, password: string) {
   return { user: safeUser, ...tokens };
 }
 
+export async function updateAdminCredentials(
+  userId: string,
+  input: { current_password: string; new_email?: string; new_password?: string; name?: string }
+) {
+  const user = userRepo.findUserById(userId) as (typeof userRepo.findUserById extends (...args: never[]) => infer R ? Exclude<R, undefined> & { role_name?: string } : never) | undefined;
+  if (!user) throw createError('Admin user not found', 404);
+
+  const valid = await comparePassword(input.current_password, user.password_hash);
+  if (!valid) throw createError('Current password is incorrect', 401);
+
+  const updates: { email?: string; password_hash?: string; name?: string } = {};
+
+  if (input.new_email && input.new_email.trim().toLowerCase() !== user.email.toLowerCase()) {
+    const normalizedEmail = input.new_email.trim().toLowerCase();
+    const conflict = userRepo.findUserByEmail(normalizedEmail);
+    if (conflict && conflict.id !== userId) {
+      throw createError('This email ID is already in use by another admin account', 409);
+    }
+    updates.email = normalizedEmail;
+  }
+
+  if (input.new_password && input.new_password.trim().length > 0) {
+    updates.password_hash = await hashPassword(input.new_password.trim());
+  }
+
+  if (input.name && input.name.trim().length > 0 && input.name.trim() !== user.name) {
+    updates.name = input.name.trim();
+  }
+
+  const updated = userRepo.updateUserCredentials(userId, updates);
+  if (!updated) throw createError('Failed to update credentials', 500);
+
+  const roleName = (updated as { role_name?: string }).role_name ?? 'admin';
+  const tokens = generateTokenPair({
+    sub: updated.id,
+    email: updated.email,
+    role: roleName,
+    type: 'admin',
+  });
+  userRepo.saveUserRefreshToken(updated.id, tokens.refreshToken);
+
+  const { password_hash: _, ...safeUser } = updated;
+  return { user: safeUser, ...tokens };
+}
+
 // Mock OTP
 const otpStore = new Map<string, { otp: string; expiresAt: number }>();
 

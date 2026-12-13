@@ -6,6 +6,8 @@ import { validateBody } from '../middleware/validate';
 
 const router = Router();
 
+router.get('/track', orderCtrl.trackPublicOrder);
+
 router.use(authMiddleware);
 
 router.post('/checkout', validateBody(z.object({
@@ -33,6 +35,7 @@ router.post('/checkout', validateBody(z.object({
 
 router.get('/', orderCtrl.listOrders);
 router.get('/:id', orderCtrl.getOrder);
+router.get('/:id/tracking', orderCtrl.getMyOrderTracking);
 router.get('/:id/invoice', orderCtrl.getInvoice);
 router.post('/:id/cancel', orderCtrl.cancelOrder);
 router.post('/:id/return', orderCtrl.returnOrder);

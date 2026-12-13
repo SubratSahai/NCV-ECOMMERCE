@@ -88,22 +88,22 @@ export default function Footer() {
           {/* Col 1: Brand & Social */}
           <div className="space-y-4">
             <Link href="/" className="inline-flex items-center gap-2.5 leading-none group active:scale-95 transition-transform">
-              <div className="relative w-10 h-10 rounded-full overflow-hidden border border-[#D4AF37]/70 shrink-0">
+              <div className="relative w-11 h-11 rounded-full overflow-hidden border border-[#D4AF37]/70 shrink-0">
                 <Image
                   src="/images/logo.jpg"
                   alt="LUCASTA LED LIGHTS"
                   fill
                   className="object-cover"
-                  sizes="40px"
+                  sizes="44px"
                 />
               </div>
-              <div className="relative h-9 w-32 bg-white rounded-md px-2 py-1">
+              <div className="relative h-9 w-36">
                 <Image
-                  src="/images/lucasta-wordmark.jpg"
+                  src="/images/lucasta-wordmark-white.png"
                   alt="LUCASTA LED LIGHTS"
                   fill
-                  className="object-contain p-0.5"
-                  sizes="128px"
+                  className="object-contain object-left"
+                  sizes="144px"
                 />
               </div>
             </Link>

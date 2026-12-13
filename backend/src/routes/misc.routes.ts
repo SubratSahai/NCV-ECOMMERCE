@@ -32,6 +32,7 @@ searchRouter.get('/', miscCtrl.globalSearch);
 // Delivery
 export const deliveryRouter = Router();
 deliveryRouter.get('/check', miscCtrl.checkPincode);
+deliveryRouter.get('/serviceability', miscCtrl.checkDeliveryServiceability);
 
 // Banners
 export const bannerRouter = Router();

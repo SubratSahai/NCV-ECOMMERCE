@@ -27,15 +27,21 @@ async function seed(): Promise<void> {
   const adminRole = db.prepare(`SELECT id FROM roles WHERE name = 'admin'`).get() as { id: string } | undefined;
   const arid = adminRole?.id ?? adminRoleId;
 
-  // --- Admin User ---
-  const adminPasswordHash = await hashPassword(config.adminPassword);
-  const adminId = generateId();
-  db.prepare(`
-    INSERT OR IGNORE INTO users (id, email, password_hash, name, role_id)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(adminId, config.adminEmail, adminPasswordHash, 'NVC Admin', arid);
-
-  console.log(`[Seed] Admin user: ${config.adminEmail}`);
+  // --- Admin User (seed default only if no admin user exists yet) ---
+  const existingAdmin = db.prepare(`SELECT id, email FROM users WHERE role_id = ? LIMIT 1`).get(arid) as
+    | { id: string; email: string }
+    | undefined;
+  if (!existingAdmin) {
+    const adminPasswordHash = await hashPassword(config.adminPassword);
+    const adminId = generateId();
+    db.prepare(`
+      INSERT INTO users (id, email, password_hash, name, role_id)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(adminId, config.adminEmail, adminPasswordHash, 'NVC Admin', arid);
+    console.log(`[Seed] Admin user created: ${config.adminEmail}`);
+  } else {
+    console.log(`[Seed] Admin user preserved: ${existingAdmin.email}`);
+  }
 
   // --- Brand ---
   const brandId = generateId();

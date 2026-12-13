@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Building2, FileText, Layers, Plus, Save, Trash2 } from 'lucide-react'
+import { Building2, FileText, ImagePlus, Layers, Plus, Save, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
+import { uploadAdminImageFile } from '@/lib/upload'
 import {
   ApplicationItem,
   CompanyInfoSettings,
@@ -27,9 +28,23 @@ const GRADIENT_PRESETS = [
   { label: 'Emerald Garden', value: 'from-emerald-700 via-green-900 to-nvc-navy' },
 ]
 
+const SAMPLE_PHOTOS = [
+  { label: 'COB Spot (Home)', url: '/images/products/cob-delta-rose.jpg' },
+  { label: 'LED Panel (Office)', url: '/images/products/panel-conceal-alu.jpg' },
+  { label: 'Movable COB (Retail)', url: '/images/products/cob-mov-metal.jpg' },
+  { label: 'High Bay (Factory)', url: '/images/products/high-bay.jpg' },
+  { label: 'Flood Light (Warehouse)', url: '/images/products/flood-back-chowk.jpg' },
+  { label: 'T5 Batten (Workshop)', url: '/images/products/batten-t5.jpg' },
+  { label: 'Street Light (Highways)', url: '/images/products/street-light.jpg' },
+  { label: 'Foot Lamp (Hospitality)', url: '/images/products/foot-lamp.jpg' },
+  { label: 'Surface Panel (Real Estate)', url: '/images/products/panel-surface-alu.jpg' },
+  { label: 'RGB Flood (Outdoor)', url: '/images/products/flood-rgb.jpg' },
+]
+
 export default function AdminSiteSettingsPage() {
   const qc = useQueryClient()
-  const { data: settings } = useSiteSettings()
+  const { data: settings, isPlaceholderData } = useSiteSettings()
+  const initializedRef = useRef(false)
   const [activeTab, setActiveTab] = useState<'company' | 'policies' | 'applications'>('company')
 
   const [companyInfo, setCompanyInfo] = useState<CompanyInfoSettings>(
@@ -39,14 +54,16 @@ export default function AdminSiteSettingsPage() {
   const [applications, setApplications] = useState<ApplicationItem[]>(
     FALLBACK_SITE_SETTINGS.applications
   )
+  const [uploadingIndex, setUploadingIndex] = useState<number | null>(null)
 
   useEffect(() => {
-    if (settings) {
+    if (settings && !isPlaceholderData && !initializedRef.current) {
+      initializedRef.current = true
       setCompanyInfo(settings.company_info)
       setPolicies(settings.policies)
       setApplications(settings.applications)
     }
-  }, [settings])
+  }, [settings, isPlaceholderData])
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -70,8 +87,34 @@ export default function AdminSiteSettingsPage() {
         name: 'New Application',
         slug: `new-application-${prev.length + 1}`,
         gradient: GRADIENT_PRESETS[prev.length % GRADIENT_PRESETS.length].value,
+        image_url: '/images/products/panel-conceal-alu.jpg',
       },
     ])
+  }
+
+  const handlePhotoUpload = async (index: number, file?: File) => {
+    if (!file) return
+    setUploadingIndex(index)
+    try {
+      const uploadedUrl = await uploadAdminImageFile(file)
+      const nextApps = applications.map((item, idx) =>
+        idx === index ? { ...item, image_url: uploadedUrl } : item
+      )
+      setApplications(nextApps)
+      await api.put('/admin/settings', {
+        applications: nextApps.filter((a) => a.name.trim() && a.slug.trim()),
+      })
+      qc.invalidateQueries({ queryKey: ['site-settings'] })
+      toast.success('Photo uploaded and published to storefront!')
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err as Error)?.message ||
+        'Image upload failed (PNG, JPG, WEBP, GIF under 5 MB supported).'
+      toast.error(msg)
+    } finally {
+      setUploadingIndex(null)
+    }
   }
 
   const updateAppField = (index: number, field: keyof ApplicationItem, value: string) => {
@@ -305,51 +348,150 @@ export default function AdminSiteSettingsPage() {
             </Button>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             {applications.map((app, index) => (
               <div
                 key={`${app.slug}-${index}`}
-                className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center p-3 rounded-lg border border-gray-200 bg-gray-50/50"
+                className="p-4 rounded-xl border border-gray-200 bg-gray-50/50 space-y-3"
               >
-                <div className="md:col-span-4">
-                  <label className="text-[11px] font-semibold text-gray-500">Display Name</label>
-                  <Input
-                    value={app.name}
-                    onChange={(e) => updateAppField(index, 'name', e.target.value)}
-                    placeholder="e.g. Home, Warehouses"
-                  />
-                </div>
-                <div className="md:col-span-4">
-                  <label className="text-[11px] font-semibold text-gray-500">URL Slug (/solutions/...)</label>
-                  <Input
-                    value={app.slug}
-                    onChange={(e) => updateAppField(index, 'slug', e.target.value)}
-                    placeholder="e.g. home"
-                  />
-                </div>
-                <div className="md:col-span-3">
-                  <label className="text-[11px] font-semibold text-gray-500">Card Theme</label>
-                  <select
-                    value={app.gradient}
-                    onChange={(e) => updateAppField(index, 'gradient', e.target.value)}
-                    className="w-full h-10 rounded-md border border-gray-300 bg-white px-2 text-xs"
-                  >
-                    {GRADIENT_PRESETS.map((preset) => (
-                      <option key={preset.value} value={preset.value}>
-                        {preset.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="md:col-span-1 flex justify-end pt-4">
-                  <button
-                    type="button"
-                    onClick={() => removeApp(index)}
-                    className="p-2 text-red-600 hover:bg-red-50 rounded-md"
-                    aria-label="Remove application"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <div className="flex flex-col md:flex-row gap-4 items-start">
+                  {/* Live Card Preview */}
+                  <div className="relative w-24 h-32 rounded-lg overflow-hidden shrink-0 border border-gray-200 shadow-sm bg-gray-100">
+                    <div className={`absolute inset-0 bg-gradient-to-br ${app.gradient}`} />
+                    {app.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={app.image_url}
+                        alt={app.name}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="relative z-10 h-full flex items-center justify-center text-white/70">
+                        <ImagePlus className="w-6 h-6" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                    <span className="relative z-10 block px-2 pb-1.5 pt-20 text-[10px] font-bold text-white leading-tight truncate">
+                      {app.name || 'Preview'}
+                    </span>
+                  </div>
+
+                  {/* Fields */}
+                  <div className="flex-1 w-full space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                      <div className="md:col-span-4">
+                        <label className="text-[11px] font-semibold text-gray-500">
+                          Display Name
+                        </label>
+                        <Input
+                          value={app.name}
+                          onChange={(e) => updateAppField(index, 'name', e.target.value)}
+                          placeholder="e.g. Home, Warehouses"
+                        />
+                      </div>
+                      <div className="md:col-span-4">
+                        <label className="text-[11px] font-semibold text-gray-500">
+                          URL Slug (/solutions/...)
+                        </label>
+                        <Input
+                          value={app.slug}
+                          onChange={(e) => updateAppField(index, 'slug', e.target.value)}
+                          placeholder="e.g. home"
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="text-[11px] font-semibold text-gray-500">
+                          Fallback Theme
+                        </label>
+                        <select
+                          value={app.gradient}
+                          onChange={(e) => updateAppField(index, 'gradient', e.target.value)}
+                          className="w-full h-10 rounded-md border border-gray-300 bg-white px-2 text-xs"
+                        >
+                          {GRADIENT_PRESETS.map((preset) => (
+                            <option key={preset.value} value={preset.value}>
+                              {preset.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="md:col-span-1 flex justify-end pt-4">
+                        <button
+                          type="button"
+                          onClick={() => removeApp(index)}
+                          className="p-2 text-red-600 hover:bg-red-50 rounded-md"
+                          aria-label="Remove application"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Photo Controls */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                      <div className="md:col-span-6">
+                        <label className="text-[11px] font-semibold text-gray-500">
+                          Photo URL (uploaded path or https://...)
+                        </label>
+                        <Input
+                          value={app.image_url || ''}
+                          onChange={(e) => updateAppField(index, 'image_url', e.target.value)}
+                          placeholder="/images/products/cob-delta-rose.jpg"
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="text-[11px] font-semibold text-gray-500">
+                          Quick Built-in Photo
+                        </label>
+                        <select
+                          value={
+                            SAMPLE_PHOTOS.some((p) => p.url === app.image_url)
+                              ? app.image_url
+                              : ''
+                          }
+                          onChange={(e) => {
+                            if (e.target.value) updateAppField(index, 'image_url', e.target.value)
+                          }}
+                          className="w-full h-10 rounded-md border border-gray-300 bg-white px-2 text-xs"
+                        >
+                          <option value="">Select preset photo...</option>
+                          {SAMPLE_PHOTOS.map((photo) => (
+                            <option key={photo.url} value={photo.url}>
+                              {photo.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="md:col-span-3 flex gap-2">
+                        <label className="flex-1 inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-md bg-nvc-navy text-white text-xs font-semibold cursor-pointer hover:bg-[#16335b] transition-colors">
+                          <Upload className="w-3.5 h-3.5 text-nvc-gold" />
+                          <span>
+                            {uploadingIndex === index ? 'Uploading...' : 'Upload Photo'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            disabled={uploadingIndex === index}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0]
+                              void handlePhotoUpload(index, file)
+                              e.target.value = ''
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {app.image_url && (
+                          <button
+                            type="button"
+                            onClick={() => updateAppField(index, 'image_url', '')}
+                            className="h-10 px-2.5 rounded-md border border-gray-300 bg-white text-xs text-gray-600 hover:bg-gray-100"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             ))}

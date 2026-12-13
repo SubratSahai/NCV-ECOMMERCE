@@ -80,12 +80,14 @@ export function checkout(
     throw createError('Cart is empty', 400);
   }
 
-  // Calculate totals (prices may be null for B2B enquiry flow)
-  const subtotal = itemsToOrder.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0);
-  const discount = 0; // coupon discount calculation can be added
-  const tax = +(subtotal * 0.18).toFixed(2); // 18% GST
-  const shipping = subtotal > 1000 ? 0 : 100;
-  const total = +(subtotal - discount + tax + shipping).toFixed(2);
+  // Calculate totals (DLP prices are GST-inclusive; 0 means Price on Request)
+  const subtotal = +(
+    itemsToOrder.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0)
+  ).toFixed(2);
+  const discount = 0;
+  const tax = 0;
+  const shipping = subtotal <= 0 || subtotal >= 50000 ? 0 : 100;
+  const total = subtotal <= 0 ? 0 : +(subtotal - discount + tax + shipping).toFixed(2);
 
   const order = orderRepo.createOrder({
     customerId,
